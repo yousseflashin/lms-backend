@@ -1,0 +1,305 @@
+// ===== Prisma Client Generator =====
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ===== Database Connection =====
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== Enums =====
+enum Role {
+  ADMIN
+  MENTOR
+  STUDENT
+}
+
+enum AttachmentType {
+  SLIDE
+  PDF
+  EXAM
+  ASSIGNMENT
+  OTHER
+}
+
+enum PurchaseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  COMPLETED
+}
+
+// ===== Models =====
+
+// User model
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  firstName    String
+  lastName     String
+  passwordHash String
+  studentPhone String
+  parentPhone  String
+  role         Role     @default(STUDENT)
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  courses       Course[]       @relation("MentorCourses")
+  messagesSent  Message[]      @relation("SenderMessages")
+  messagesRecv  Message[]      @relation("RecipientMessages")
+  cart          Cart?
+  orders        Order[]
+  enrollments   Enrollment[]
+  notifications Notification[]
+
+  @@index([email])
+}
+
+// Year model
+model Year {
+  id        String   @id @default(uuid())
+  title     String // e.g., "Third Secondary"
+  order     Int // Used for sorting (e.g., 1, 2, 3...)
+  courses   Course[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Course model
+model Course {
+  id          String    @id @default(uuid())
+  yearId      String
+  title       String
+  description String?
+  mentorId    String?
+  chapters    Chapter[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  year   Year  @relation(fields: [yearId], references: [id])
+  mentor User? @relation("MentorCourses", fields: [mentorId], references: [id])
+
+  @@index([mentorId])
+}
+
+// Chapter model
+model Chapter {
+  id        String    @id @default(uuid())
+  courseId  String
+  title     String
+  order     Int
+  lectures  Lecture[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
+}
+
+// Lecture model
+model Lecture {
+  id          String       @id @default(uuid())
+  chapterId   String
+  title       String
+  description String?
+  videoUrl    String?
+  durationSec Int?
+  priceCents  Int?
+  purchasable Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  attachments Attachment[]
+  enrollments Enrollment[]
+  chatRoom    ChatRoom?
+
+  chapter Chapter @relation(fields: [chapterId], references: [id])
+
+  @@index([chapterId])
+}
+
+// Attachment model
+model Attachment {
+  id        String         @id @default(uuid())
+  lectureId String?
+  bookId    String?
+  type      AttachmentType
+  title     String
+  fileUrl   String
+  fileSize  Int?
+  metadata  Json?
+  createdAt DateTime       @default(now())
+
+  lecture Lecture? @relation(fields: [lectureId], references: [id])
+  book    Book?    @relation(fields: [bookId], references: [id])
+
+  @@index([lectureId])
+  @@index([bookId])
+}
+
+// Book model
+model Book {
+  id          String       @id @default(uuid())
+  title       String
+  author      String?
+  description String?
+  priceCents  Decimal
+  attachments Attachment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+// Cart model
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String     @unique
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// CartItem model
+model CartItem {
+  id          String   @id @default(uuid())
+  cartId      String
+  productType String
+  productId   String
+  title       String
+  quantity    Int      @default(1)
+  priceCents  Int
+  addedAt     DateTime @default(now())
+
+  cart Cart @relation(fields: [cartId], references: [id])
+
+  @@unique([cartId, productType, productId])
+  @@index([cartId])
+}
+
+// Order model
+model Order {
+  id          String         @id @default(uuid())
+  userId      String
+  totalCents  Int
+  status      PurchaseStatus @default(PENDING)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  orderItems  OrderItem[]
+  transaction Transaction?
+  approverId  String?
+  approvedAt  DateTime?
+  note        String?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, status])
+}
+
+// OrderItem model
+model OrderItem {
+  id          String       @id @default(uuid())
+  orderId     String
+  productType String
+  productId   String
+  title       String
+  quantity    Int          @default(1)
+  priceCents  Int
+  enrollments Enrollment[]
+  createdAt   DateTime     @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+}
+
+// Transaction model
+model Transaction {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  provider    String
+  providerRef String?
+  amountCents Int
+  currency    String   @default("EGP")
+  success     Boolean  @default(false)
+  rawResponse Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+// Enrollment model
+model Enrollment {
+  id          String           @id @default(uuid())
+  userId      String
+  lectureId   String
+  status      EnrollmentStatus @default(PENDING)
+  orderItemId String?
+  grantedAt   DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  user      User       @relation(fields: [userId], references: [id])
+  lecture   Lecture    @relation(fields: [lectureId], references: [id])
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+
+  @@unique([userId, lectureId])
+  @@index([lectureId])
+}
+
+// ChatRoom model
+model ChatRoom {
+  id        String    @id @default(uuid())
+  lectureId String?   @unique
+  title     String?
+  createdAt DateTime  @default(now())
+  messages  Message[]
+  lecture   Lecture?  @relation(fields: [lectureId], references: [id])
+}
+
+// Message model
+model Message {
+  id          String   @id @default(uuid())
+  chatRoomId  String
+  senderId    String
+  recipientId String?
+  content     String
+  attachments String[] @default([])
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  chatRoom  ChatRoom @relation(fields: [chatRoomId], references: [id])
+  sender    User     @relation("SenderMessages", fields: [senderId], references: [id])
+  recipient User?    @relation("RecipientMessages", fields: [recipientId], references: [id])
+
+  @@index([chatRoomId, createdAt])
+  @@index([recipientId, isRead])
+}
+
+// Notification model
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  body      String
+  seen      Boolean  @default(false)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, seen])
+}

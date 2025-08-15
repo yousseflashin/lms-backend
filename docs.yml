@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: User Authentication API
+  version: 1.0.0
+  description: API endpoints for user registration and login.
+
+servers:
+  - url: http://127.0.0.1:3001
+    description: Local server
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                firstName:
+                  type: string
+                  example: John
+                lastName:
+                  type: string
+                  example: Doe
+                studentPhone:
+                  type: string
+                  example: "+201234567890"
+                parentPhone:
+                  type: string
+                  example: "+201098765432"
+                password:
+                  type: string
+                  format: password
+                  example: MyStrongPassword123
+                avatar:
+                  type: string
+                  format: binary
+                  description: Optional profile picture
+              required:
+                - email
+                - firstName
+                - lastName
+                - studentPhone
+                - password
+      responses:
+        "200":
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/User"
+                  message:
+                    type: string
+                    example: User registered successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/auth/login:
+    post:
+      summary: Login user
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  format: password
+                  example: MyStrongPassword123
+              required:
+                - email
+                - password
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                      id:
+                        type: string
+                        example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+                      email:
+                        type: string
+                        example: user@example.com
+                      firstName:
+                        type: string
+                        example: John
+                      lastName:
+                        type: string
+                        example: Doe
+                      studentPhone:
+                        type: string
+                        example: "+201234567890"
+                      parentPhone:
+                        type: string
+                        example: "+201098765432"
+                      avatarUrl:
+                        type: string
+                        example: uploads/avatar.png
+                      role:
+                        type: string
+                        example: STUDENT
+                  message:
+                    type: string
+                    example: Login successful.
+        "400":
+          description: Invalid credentials or user not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        firstName:
+          type: string
+          example: John
+        lastName:
+          type: string
+          example: Doe
+        studentPhone:
+          type: string
+          example: "+201234567890"
+        parentPhone:
+          type: string
+          example: "+201098765432"
+        avatarUrl:
+          type: string
+          example: uploads/avatar.png
+        role:
+          type: string
+          example: STUDENT
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Something went wrong.

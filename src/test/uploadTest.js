@@ -14,12 +14,7 @@ const upload = new tus.Upload(file, {
   chunkSize: 50 * 1024 * 1024, 
   metadata: {
     filename: "2025-06-11 22-29-15.mkv",
-    type: "video",
-    yearTitle: "2023-2024",
-    courseTitle: "Math101",
-    lectureNumber: "1",
-    quality: "1080p",
-    date: new Date().toISOString()
+    userId: "f09f958b-4c2c-474a-8781-9eadbdfa0ea8"
   },
   onError(error) {
     console.log("Upload failed:", error);

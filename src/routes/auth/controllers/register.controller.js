@@ -29,24 +29,25 @@ const registerController = async (req, res) => {
     });
 
     // 2. If avatar was uploaded
-    if (req.file) {
-      const type = "users";
+if (req.file) {
+  const type = "users";
+  (async () => {
+    try {
+      const { absolutePath, relativePath } = await getImageFolder(type, user.id);
+      const finalAbsolute = path.join(absolutePath, req.file.filename);
+      const finalRelative = path.join(relativePath, req.file.filename);
 
-      // Run movement async in background, don't block response
-      (async () => {
-        try {
-          const folderPath = await getImageFolder(type, user.id); // userId now exists
-          const finalPath = path.join(folderPath, req.file.filename);
-          await fs.rename(req.file.path, finalPath); // async move
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { avatarUrl: finalPath }
-          });
-        } catch (err) {
-          logger.error(`Avatar move error for user ${user.id}: ${err.message}`);
-        }
-      })();
+      await fs.rename(req.file.path, finalAbsolute);
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { avatarUrl:finalRelative } // DB gets clean relative URL
+      });
+    } catch (err) {
+      logger.error(`Avatar move error for user ${user.id}: ${err.message}`);
     }
+  })();
+}
 
     // Respond immediately, avatar move continues in background
     return ApiSuccess(res, user, "User registered successfully.", HTTP_200_SUCCESS);

@@ -7,37 +7,31 @@ const BASE_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '../../up
 // Combined folder structure
 const FOLDER_STRUCTURE = {
   videoAttachment: {
-    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir'],
+    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle'],
     videos: {
-      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'videos', 'raw'],
-      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'videos', 'hls']
+      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'videos', 'raw'],
+      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'videos', 'hls']
     },
     attachments: {
-      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'attachments', 'pdf'],
-      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'attachments', 'slides'],
-      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'attachments', 'assignments'],
-      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureDir', 'attachments', 'quizzes']
+      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'pdf'],
+      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'slides'],
+      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'assignments'],
+      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'quizzes']
     }
   },
   images: {
-    recits: ['images', 'recits', ':userId'],
+    receipts: ['images', 'receipts', ':userId'],
     users: ['images', 'users', ':userId'],
     lecture: ['images', 'lecturepreview']
   }
 };
 
-/**
- * Sanitizes folder/file names to prevent invalid characters or path traversal.
- */
 function sanitizeName(name) {
   return String(name || '')
     .trim()
     .replace(/[^a-zA-Z0-9_-]/g, '_');
 }
 
-/**
- * Ensures a directory exists; creates it if missing.
- */
 async function ensureDir(dirPath) {
   try {
     await fs.access(dirPath);
@@ -47,9 +41,6 @@ async function ensureDir(dirPath) {
   }
 }
 
-/**
- * Builds a path from a template array and replaces parameters.
- */
 function buildPath(parts, params = {}) {
   return path.join(
     BASE_UPLOAD_DIR,
@@ -57,54 +48,50 @@ function buildPath(parts, params = {}) {
   );
 }
 
-/**
- * Returns a path and ensures the directory exists.
- */
+// Centralized return with both absolute & relative
 async function getAndEnsureFolder(parts, params) {
-  const fullPath = buildPath(parts, params);
-  await ensureDir(fullPath);
-  return fullPath;
+  const absolutePath = buildPath(parts, params);
+  await ensureDir(absolutePath);
+
+  const relativePath = path.join(
+    'uploads',
+    path.relative(BASE_UPLOAD_DIR, absolutePath)
+  );
+
+  return { absolutePath, relativePath };
 }
 
-/*
- * Get raw video folder
- */
-async function getVideoRawFolder({ yearTitle, courseTitle, lectureNumber }) {
+// Raw video
+async function getVideoRawFolder({ yearTitle, courseTitle, lectureTiltle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.raw, {
     yearTitle,
     courseTitle,
-    lectureDir: 'lecture' + sanitizeName(lectureNumber)
+    lectureTiltle
   });
 }
 
-/**
- * Get HLS video folder
- */
-async function getVideoHlsFolder({ yearTitle, courseTitle, lectureNumber }) {
+// HLS video
+async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTiltle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.hls, {
     yearTitle,
     courseTitle,
-    lectureDir: 'lecture' + sanitizeName(lectureNumber)
+    lectureTiltle,
   });
 }
 
-/**
- * Get attachment folder by type (pdf, slides, assignments, quizzes)
- */
-async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureNumber }) {
+// Attachments
+async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTiltle }) {
   if (!FOLDER_STRUCTURE.videoAttachment.attachments[type]) {
     throw new Error(`Invalid attachment type: ${type}`);
   }
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.attachments[type], {
     yearTitle,
     courseTitle,
-    lectureDir: 'lecture' + sanitizeName(lectureNumber)
+   lectureTiltle
   });
 }
 
-/**
- * Get image folder with userId support
- */
+// Images
 async function getImageFolder(type, userId) {
   if (!FOLDER_STRUCTURE.images[type]) {
     throw new Error(`Invalid image folder type: ${type}`);

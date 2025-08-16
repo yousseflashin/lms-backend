@@ -7,10 +7,10 @@ const options = {
   definition: {
     openapi: "3.0.0",
     info: {
-      title: "Doraa Elsahel API",
+      title: "LMS Chemistry API",
       version: "1.0.0",
       description:
-        "API for Doraa Elsahel - A classified advertisements platform. This API provides endpoints for user authentication, advertisement management, category management, and user management.",
+        "API endpoints for LMS Chemistry platform including authentication, course management, chapter management, educational years, lectures, cart management, and payment transactions",
     },
     servers: [
       {

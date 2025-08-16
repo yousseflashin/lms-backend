@@ -135,46 +135,45 @@ async function transcodeToHlsProgressive(inputPath, meta) {
   const mediaDuration = await ffprobeDuration(inputPath); // used for resume sanity checks
   const expectedSegs = Math.ceil(mediaDuration / HLS_SEG_TIME);
   const outDir = await getVideoHlsFolder(meta);
-  await ensureDir(outDir);
-  logger.info(`Output HLS directory: ${outDir} (duration ~${mediaDuration.toFixed(2)}s, expected ~${expectedSegs} segs)`);
+  logger.info(`Output HLS directory: ${outDir.absolutePath} (duration ~${mediaDuration.toFixed(2)}s, expected ~${expectedSegs} segs)`);
 
   const renditions = RENDITIONS.map(normalizeDims);
   const completed = [];
 
   // --- Step 1: 360p first (skip if complete; else resume) ---
   const lowest = renditions[0];
-  const lowestDir = path.join(outDir, lowest.name);
+  const lowestDir = path.join(outDir.absolutePath, lowest.name);
   await ensureDir(lowestDir);
 
   if (isRenditionComplete(lowestDir)) {
     logger.info(`Lowest rendition ${lowest.name} already complete — skipping.`);
     completed.push(lowest);
-    await writeMasterPlaylist(outDir, completed);
+    await writeMasterPlaylist(outDir.absolutePath, completed);
     logger.info(`Master created with ${lowest.name} (cached).`);
   } else {
-    await transcodeRendition(inputPath, outDir, lowest, mediaDuration, expectedSegs);
+    await transcodeRendition(inputPath, outDir.absolutePath, lowest, mediaDuration, expectedSegs);
     completed.push(lowest);
-    await writeMasterPlaylist(outDir, completed);
+    await writeMasterPlaylist(outDir.absolutePath, completed);
     logger.info(`Master created with ${lowest.name} (fresh).`);
   }
 
   // --- Step 2: Remaining in parallel (each skips if complete; resumes if partial) ---
   const remaining = renditions.slice(1);
   await Promise.all(remaining.map(async r => {
-    const dir = path.join(outDir, r.name);
+    const dir = path.join(outDir.absolutePath, r.name);
     await ensureDir(dir);
 
     if (isRenditionComplete(dir)) {
       logger.info(`Skipping ${r.name}, already complete.`);
       completed.push(r);
-      await writeMasterPlaylist(outDir, completed);
+      await writeMasterPlaylist(outDir.absolutePath, completed);
       return;
     }
 
     try {
-      await transcodeRendition(inputPath, outDir, r, mediaDuration, expectedSegs);
+      await transcodeRendition(inputPath, outDir.absolutePath, r, mediaDuration, expectedSegs);
       completed.push(r);
-      await writeMasterPlaylist(outDir, completed);
+      await writeMasterPlaylist(outDir.absolutePath, completed);
       logger.info(`Master updated: now has ${completed.length} rendition(s).`);
     } catch (err) {
       logger.error(`Failed rendition: ${r.name}`, err);
@@ -183,7 +182,7 @@ async function transcodeToHlsProgressive(inputPath, meta) {
 
   if (completed.length === 0) logger.warn('No renditions available to update master.m3u8');
 
-  return path.join(outDir, 'master.m3u8');
+  return path.join(outDir.relativePath, 'master.m3u8');
 }
 
 // ------- Per-rendition encode with TRUE resume & safety checks -------

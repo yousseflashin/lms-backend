@@ -1,8 +1,8 @@
-openapi: 3.0.3
+openapi: 3.0.0
 info:
-  title: User Authentication API
+  title: LMS Chemistry API
   version: 1.0.0
-  description: API endpoints for user registration and login.
+  description: API endpoints for LMS Chemistry platform including authentication, course management, chapter management, educational years, lectures, cart management, and payment transactions.
 
 servers:
   - url: http://127.0.0.1:3001
@@ -160,7 +160,1177 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/course/create-ed-course:
+    post:
+      summary: Create a new course
+      tags:
+        - Courses
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                yearId:
+                  type: string
+                  example: "year-id-123"
+                title:
+                  type: string
+                  example: "Organic Chemistry"
+                description:
+                  type: string
+                  example: "Introduction to organic chemistry concepts"
+                mentorId:
+                  type: string
+                  example: "mentor-id-123"
+              required:
+                - yearId
+                - title
+                - description
+                - mentorId
+      responses:
+        "201":
+          description: Course created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Course"
+                  message:
+                    type: string
+                    example: Course created successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/course/delete-ed-course:
+    delete:
+      summary: Delete a course
+      tags:
+        - Courses
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "course-id-123"
+              required:
+                - id
+      responses:
+        "204":
+          description: Course deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: null
+                  message:
+                    type: string
+                    example: Course deleted successfully.
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Course not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/course/ed-courses:
+    get:
+      summary: Get all courses
+      tags:
+        - Courses
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: string
+          description: Filter by course ID
+        - in: query
+          name: yearId
+          schema:
+            type: string
+          description: Filter by educational year ID
+        - in: query
+          name: mentorId
+          schema:
+            type: string
+          description: Filter by mentor ID
+      responses:
+        "200":
+          description: Courses retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Course"
+                  message:
+                    type: string
+                    example: Courses fetched successfully.
+        "404":
+          description: No courses found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/course/update-ed-course:
+    patch:
+      summary: Update a course
+      tags:
+        - Courses
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "course-id-123"
+                yearId:
+                  type: string
+                  example: "year-id-123"
+                title:
+                  type: string
+                  example: "Updated Organic Chemistry"
+                description:
+                  type: string
+                  example: "Updated introduction to organic chemistry concepts"
+                mentorId:
+                  type: string
+                  example: "mentor-id-123"
+              required:
+                - id
+      responses:
+        "200":
+          description: Course updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Course"
+                  message:
+                    type: string
+                    example: Course updated successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Course not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/chapter/create-ed-chapter:
+    post:
+      summary: Create a new chapter
+      tags:
+        - Chapters
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                courseId:
+                  type: string
+                  example: "course-id-123"
+                title:
+                  type: string
+                  example: "Introduction to Alkanes"
+                description:
+                  type: string
+                  example: "Basic concepts of alkanes"
+                order:
+                  type: integer
+                  example: 1
+              required:
+                - courseId
+                - title
+                - description
+                - order
+      responses:
+        "201":
+          description: Chapter created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Chapter"
+                  message:
+                    type: string
+                    example: Chapter created successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/chapter/delete-ed-chapter:
+    delete:
+      summary: Delete a chapter
+      tags:
+        - Chapters
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "chapter-id-123"
+              required:
+                - id
+      responses:
+        "204":
+          description: Chapter deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: null
+                  message:
+                    type: string
+                    example: Chapter deleted successfully.
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Chapter not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/chapter/ed-chapters:
+    get:
+      summary: Get all chapters
+      tags:
+        - Chapters
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: string
+          description: Filter by chapter ID
+        - in: query
+          name: courseId
+          schema:
+            type: string
+          description: Filter by course ID
+      responses:
+        "200":
+          description: Chapters retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Chapter"
+                  message:
+                    type: string
+                    example: Chapters fetched successfully.
+        "404":
+          description: No chapters found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/chapter/update-ed-chapter:
+    patch:
+      summary: Update a chapter
+      tags:
+        - Chapters
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "chapter-id-123"
+                courseId:
+                  type: string
+                  example: "course-id-123"
+                title:
+                  type: string
+                  example: "Updated Introduction to Alkanes"
+                order:
+                  type: integer
+                  example: 2
+              required:
+                - id
+      responses:
+        "200":
+          description: Chapter updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Chapter"
+                  message:
+                    type: string
+                    example: Chapter updated successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Chapter not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/year/create-ed-year:
+    post:
+      summary: Create a new educational year
+      tags:
+        - Educational Years
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: "2024-2025"
+                description:
+                  type: string
+                  example: "Academic year 2024-2025"
+                startDate:
+                  type: string
+                  format: date
+                  example: "2024-09-01"
+                endDate:
+                  type: string
+                  format: date
+                  example: "2025-06-30"
+              required:
+                - title
+                - description
+                - startDate
+                - endDate
+      responses:
+        "201":
+          description: Educational year created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/EducationalYear"
+                  message:
+                    type: string
+                    example: Educational year created successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/year/delete-ed-year:
+    delete:
+      summary: Delete an educational year
+      tags:
+        - Educational Years
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "year-id-123"
+              required:
+                - id
+      responses:
+        "204":
+          description: Educational year deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: null
+                  message:
+                    type: string
+                    example: Educational year deleted successfully.
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Educational year not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/year/ed-years:
+    get:
+      summary: Get all educational years
+      tags:
+        - Educational Years
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: string
+          description: Filter by educational year ID
+      responses:
+        "200":
+          description: Educational years retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EducationalYear"
+                  message:
+                    type: string
+                    example: Educational years fetched successfully.
+        "404":
+          description: No educational years found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/year/update-ed-year:
+    patch:
+      summary: Update an educational year
+      tags:
+        - Educational Years
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: "year-id-123"
+                title:
+                  type: string
+                  example: "2024-2025 Updated"
+                description:
+                  type: string
+                  example: "Updated academic year 2024-2025"
+                startDate:
+                  type: string
+                  format: date
+                  example: "2024-09-01"
+                endDate:
+                  type: string
+                  format: date
+                  example: "2025-06-30"
+              required:
+                - id
+      responses:
+        "200":
+          description: Educational year updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/EducationalYear"
+                  message:
+                    type: string
+                    example: Educational year updated successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Educational year not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/lecture/create:
+    post:
+      summary: Create a new lecture
+      tags:
+        - Lectures
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chapterId:
+                  type: string
+                  example: "chapter-id-123"
+                title:
+                  type: string
+                  example: "Introduction to Organic Chemistry"
+                description:
+                  type: string
+                  example: "Basic concepts and principles"
+                order:
+                  type: integer
+                  example: 1
+              required:
+                - chapterId
+                - title
+                - description
+                - order
+      responses:
+        "201":
+          description: Lecture created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Lecture"
+                  message:
+                    type: string
+                    example: Lecture created successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/lecture/files/{fileId}:
+    get:
+      summary: Get lecture file
+      tags:
+        - Lectures
+      parameters:
+        - in: path
+          name: fileId
+          required: true
+          schema:
+            type: string
+          description: The file ID
+      responses:
+        "200":
+          description: File retrieved successfully
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: File not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/lecture/files:
+    post:
+      summary: Upload lecture file
+      tags:
+        - Lectures
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The file to upload
+      responses:
+        "200":
+          description: File uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      fileId:
+                        type: string
+                        example: "file-id-123"
+                      url:
+                        type: string
+                        example: "/uploads/lecture-file.mp4"
+                  message:
+                    type: string
+                    example: File uploaded successfully.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/lecture/:
+    get:
+      summary: Welcome message for lectures API
+      tags:
+        - Lectures
+      responses:
+        "200":
+          description: Welcome message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Welcome to the Lectures API"
+
+  /api/cart/add:
+    post:
+      summary: Add product to cart
+      tags:
+        - Cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productType:
+                  type: string
+                  example: "COURSE"
+                  description: Type of product (COURSE, CHAPTER, etc.)
+                productId:
+                  type: string
+                  example: "course-id-123"
+                  description: ID of the product
+                title:
+                  type: string
+                  example: "Organic Chemistry Course"
+                  description: Product title
+                priceCents:
+                  type: integer
+                  example: 5000
+                  description: Price in cents
+                quantity:
+                  type: integer
+                  example: 1
+                  description: "Quantity to add (default: 1)"
+              required:
+                - productType
+                - productId
+                - title
+                - priceCents
+      responses:
+        "200":
+          description: Product added to cart successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: null
+                  message:
+                    type: string
+                    example: Product added to cart.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/cart/remove:
+    delete:
+      summary: Remove product from cart
+      tags:
+        - Cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productType:
+                  type: string
+                  example: "COURSE"
+                  description: Type of product to remove
+                productId:
+                  type: string
+                  example: "course-id-123"
+                  description: ID of the product to remove
+              required:
+                - productType
+                - productId
+      responses:
+        "200":
+          description: Product removed from cart successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: null
+                  message:
+                    type: string
+                    example: Product removed from cart.
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/cart/:
+    get:
+      summary: View cart contents
+      tags:
+        - Cart
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Cart contents retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Cart"
+                  message:
+                    type: string
+                    example: Cart retrieved successfully.
+        "401":
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/paymentTransactions/checkout:
+    post:
+      summary: Complete checkout and create order
+      tags:
+        - Payment Transactions
+      security:
+        - AdminAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  example: "John Doe"
+                  description: Full name for delivery
+                phoneNumber:
+                  type: string
+                  example: "+201234567890"
+                  description: Phone number for delivery
+                parentPhoneNumber:
+                  type: string
+                  example: "+201098765432"
+                  description: Parent's phone number
+                deliveryAddress:
+                  type: string
+                  example: "123 Main St, Cairo, Egypt"
+                  description: Delivery address
+                paymentMethod:
+                  type: string
+                  example: "CASH"
+                  description: Payment method (CASH, CARD, etc.)
+                receipts:
+                  type: string
+                  format: binary
+                  description: Payment receipt image (optional)
+              required:
+                - fullName
+                - phoneNumber
+                - parentPhoneNumber
+                - deliveryAddress
+                - paymentMethod
+      responses:
+        "200":
+          description: Checkout completed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      order:
+                        $ref: "#/components/schemas/Order"
+                  message:
+                    type: string
+                    example: Checkout completed. Order created.
+        "400":
+          description: Bad request or cart is empty
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/paymentTransactions/summary:
+    get:
+      summary: Get payment transaction summary
+      tags:
+        - Payment Transactions
+      security:
+        - AdminAuth: []
+      responses:
+        "200":
+          description: Payment summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/PaymentSummary"
+                  message:
+                    type: string
+                    example: Payment summary retrieved successfully.
+        "401":
+          description: Unauthorized - Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AdminAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Admin authentication required
   schemas:
     User:
       type: object
@@ -201,6 +1371,293 @@ components:
           type: string
           format: date-time
           example: 2025-08-14T09:00:00Z
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+          example: course-id-123
+        yearId:
+          type: string
+          example: year-id-123
+        title:
+          type: string
+          example: "Organic Chemistry"
+        description:
+          type: string
+          example: "Introduction to organic chemistry concepts"
+        mentorId:
+          type: string
+          example: mentor-id-123
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        year:
+          $ref: "#/components/schemas/EducationalYear"
+        mentor:
+          $ref: "#/components/schemas/User"
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Chapter"
+
+    Chapter:
+      type: object
+      properties:
+        id:
+          type: string
+          example: chapter-id-123
+        courseId:
+          type: string
+          example: course-id-123
+        title:
+          type: string
+          example: "Introduction to Alkanes"
+        description:
+          type: string
+          example: "Basic concepts of alkanes"
+        order:
+          type: integer
+          example: 1
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        course:
+          $ref: "#/components/schemas/Course"
+        lectures:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lecture"
+
+    EducationalYear:
+      type: object
+      properties:
+        id:
+          type: string
+          example: year-id-123
+        title:
+          type: string
+          example: "2024-2025"
+        description:
+          type: string
+          example: "Academic year 2024-2025"
+        startDate:
+          type: string
+          format: date
+          example: "2024-09-01"
+        endDate:
+          type: string
+          format: date
+          example: "2025-06-30"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        courses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Course"
+
+    Lecture:
+      type: object
+      properties:
+        id:
+          type: string
+          example: lecture-id-123
+        chapterId:
+          type: string
+          example: chapter-id-123
+        title:
+          type: string
+          example: "Introduction to Organic Chemistry"
+        description:
+          type: string
+          example: "Basic concepts and principles"
+        order:
+          type: integer
+          example: 1
+        fileUrl:
+          type: string
+          example: "/uploads/lecture-file.mp4"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        chapter:
+          $ref: "#/components/schemas/Chapter"
+
+    Cart:
+      type: object
+      properties:
+        id:
+          type: string
+          example: cart-id-123
+        userId:
+          type: string
+          example: user-id-123
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: string
+          example: cart-item-id-123
+        cartId:
+          type: string
+          example: cart-id-123
+        productType:
+          type: string
+          example: "COURSE"
+        productId:
+          type: string
+          example: "course-id-123"
+        title:
+          type: string
+          example: "Organic Chemistry Course"
+        priceCents:
+          type: integer
+          example: 5000
+        quantity:
+          type: integer
+          example: 1
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          example: order-id-123
+        userId:
+          type: string
+          example: user-id-123
+        totalCents:
+          type: integer
+          example: 5000
+        fullName:
+          type: string
+          example: "John Doe"
+        phoneNumber:
+          type: string
+          example: "+201234567890"
+        parentPhoneNumber:
+          type: string
+          example: "+201098765432"
+        deliveryAddress:
+          type: string
+          example: "123 Main St, Cairo, Egypt"
+        paymentMethod:
+          type: string
+          example: "CASH"
+        paymentReceipt:
+          type: string
+          example: "uploads/receipts/receipt.jpg"
+        status:
+          type: string
+          example: "PENDING"
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        orderItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: string
+          example: order-item-id-123
+        orderId:
+          type: string
+          example: order-id-123
+        productType:
+          type: string
+          example: "COURSE"
+        productId:
+          type: string
+          example: "course-id-123"
+        title:
+          type: string
+          example: "Organic Chemistry Course"
+        quantity:
+          type: integer
+          example: 1
+        priceCents:
+          type: integer
+          example: 5000
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-08-14T09:00:00Z
+
+    PaymentSummary:
+      type: object
+      properties:
+        totalOrders:
+          type: integer
+          example: 150
+        totalRevenue:
+          type: integer
+          example: 750000
+        pendingOrders:
+          type: integer
+          example: 25
+        completedOrders:
+          type: integer
+          example: 125
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
 
     ErrorResponse:
       type: object

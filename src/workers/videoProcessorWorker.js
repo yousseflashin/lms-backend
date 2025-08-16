@@ -36,7 +36,7 @@ async function startWorker() {
         const meta = {
           yearTitle: payload.yearTitle,
           courseTitle: payload.courseTitle,
-          lectureNumber: payload.lectureNumber
+          lectureTitle: payload.lectureTitle
         };
 
         // ✅ This function won't throw on single rendition fail anymore
@@ -44,6 +44,17 @@ async function startWorker() {
 
         const uploadsRoot = path.join(__dirname, '../uploads');
         const rel = path.relative(uploadsRoot, masterPath).replace(/\\/g, '/');
+        if (payload.lectureId) {
+          try {
+            await Lecture.update(
+              { videoURL: videoUrl },        // adjust field name
+              { where: { id: payload.lectureId } }
+            );
+            logger.info(`Lecture ${payload.lectureId} updated with video URL`);
+          } catch (dbErr) {
+            logger.error(`Failed to update lecture ${payload.lectureId} with video URL`, dbErr);
+          }
+        }
 
         await producer.send({
           topic: VIDEO_PROCESSED_TOPIC,
@@ -51,7 +62,7 @@ async function startWorker() {
             value: JSON.stringify({
               type: 'video.processed',
               masterManifest: `/videos/${rel}`,
-              lecture: payload.lectureNumber,
+              lecture: payload.lectureTitle,
               yearTitle: payload.yearTitle,
               courseTitle: payload.courseTitle
             })

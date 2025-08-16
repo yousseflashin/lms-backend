@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const logger = require("../config/logger");
+const logger = require("../configs/logger");
 
 const verifyToken = async (token, secret) => {
   try {

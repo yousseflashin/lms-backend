@@ -1,5 +1,5 @@
 const express = require("express");
-const courseRouter = express.Router();
+const chapterRouter = express.Router();
 
 const isAdmin = require("../../middlewares/isAdmin");
 
@@ -9,9 +9,9 @@ const getAllChapters = require("./controllers/getAllChapters.controller");
 const updateChapter = require("./controllers/updateChapter.controller");
 
 // // Auth routes
-courseRouter.post("/create-ed-chapter",isAdmin, createChapter);
-courseRouter.delete("/delete-ed-chapter", isAdmin,deleteChapter);
-courseRouter.get("/ed-chapters",getAllChapters);
-courseRouter.patch("/update-ed-chapter",isAdmin, updateChapter);
+chapterRouter.post("/create-ed-chapter", isAdmin, createChapter);
+chapterRouter.delete("/delete-ed-chapter", isAdmin, deleteChapter);
+chapterRouter.get("/ed-chapters", getAllChapters);
+chapterRouter.patch("/update-ed-chapter", isAdmin, updateChapter);
 
-module.exports = courseRouter;
+module.exports = chapterRouter;

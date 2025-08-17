@@ -13,7 +13,7 @@ const path = require("path");
 
 const registerController = async (req, res) => {
   try {
-    const { email, firstName, lastName, studentPhone, parentPhone, password } = req.body;
+    const { email, firstName, lastName, studentPhone, parentPhone, gender,gradeLevel,password } = req.body;
     const hashedPassword = await hashPassword(password);
 
     // 1. Create user
@@ -24,6 +24,8 @@ const registerController = async (req, res) => {
         lastName,
         studentPhone,
         parentPhone,
+        gender,
+        gradeLevel,
         passwordHash: hashedPassword,
       }
     });

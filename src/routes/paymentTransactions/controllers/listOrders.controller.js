@@ -1,0 +1,106 @@
+const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
+const {
+  HTTP_400_BAD_REQUEST,
+  HTTP_200_SUCCESS,
+  HTTP_404_NOT_FOUND,
+  HTTP_500_INTERNAL_SERVER_ERROR,
+} = require("../../../utils/statusCodes");
+const prisma = require("../../../configs/prismaClient");
+const logger = require("../../../configs/logger");
+
+// List Orders
+const listOrders = async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 20,
+      id,
+      userId,
+      status,
+      phoneNumber,
+      fullName,
+      paymentMethod,
+      minTotal,
+      maxTotal,
+      startDate,
+      endDate,
+    } = req.query;
+
+    const pageNumber = parseInt(page, 10);
+    const pageSize = parseInt(limit, 10);
+
+    // ---- FILTERS ----
+    const filters = {};
+    if (id) filters.id = id;
+    if (userId) filters.userId = userId;
+    if (status) filters.status = status;
+    if (phoneNumber) filters.phoneNumber = { contains: phoneNumber, mode: "insensitive" };
+    if (fullName) filters.fullName = { contains: fullName, mode: "insensitive" };
+    if (paymentMethod) filters.paymentMethod = paymentMethod;
+
+    if (minTotal || maxTotal) {
+      filters.totalCents = {};
+      if (minTotal) filters.totalCents.gte = parseInt(minTotal, 10);
+      if (maxTotal) filters.totalCents.lte = parseInt(maxTotal, 10);
+    }
+
+    if (startDate || endDate) {
+      filters.createdAt = {};
+      if (startDate) {
+        const fromDate = new Date(startDate);
+        if (isNaN(fromDate)) {
+          return ApiError(res, "Invalid startDate format", HTTP_400_BAD_REQUEST);
+        }
+        filters.createdAt.gte = fromDate;
+      }
+      if (endDate) {
+        const toDate = new Date(endDate);
+        if (isNaN(toDate)) {
+          return ApiError(res, "Invalid endDate format", HTTP_400_BAD_REQUEST);
+        }
+        filters.createdAt.lte = toDate;
+      }
+    }
+
+    // ---- FETCH ----
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where: filters,
+        skip: (pageNumber - 1) * pageSize,
+        take: pageSize,
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: true,
+          orderItems: true,
+          transaction: true,
+        },
+      }),
+      prisma.order.count({ where: filters }),
+    ]);
+
+    if (!orders.length) {
+      return ApiError(res, "No orders found.", HTTP_404_NOT_FOUND);
+    }
+
+    // ---- RESPONSE ----
+    return ApiSuccess(
+      res,
+      {
+        data: orders,
+        pagination: {
+          currentPage: pageNumber,
+          totalPages: Math.ceil(total / pageSize),
+          totalItems: total,
+          pageSize: pageSize,
+        },
+      },
+      "Orders fetched successfully.",
+      HTTP_200_SUCCESS
+    );
+  } catch (error) {
+    logger.error(`List Orders error: ${error.message}`);
+    return ApiError(res, "Failed to fetch orders.", HTTP_500_INTERNAL_SERVER_ERROR);
+  }
+};
+
+module.exports = listOrders;

@@ -6,6 +6,7 @@ const COURSE = `${VERSION}/course`;
 const YEAR = `${VERSION}/year`;
 const CART = `${VERSION}/cart`;
 const PAYMENTTRANSACTIONS = `${VERSION}/paymentTransactions`;
+const USERS = `${VERSION}/users`;
 
 module.exports = {
   AUTH,
@@ -14,5 +15,6 @@ module.exports = {
   COURSE,
   YEAR,
   CART,
-  PAYMENTTRANSACTIONS
+  PAYMENTTRANSACTIONS,
+  USERS
 };

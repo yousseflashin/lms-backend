@@ -49,6 +49,8 @@ model User {
   passwordHash String
   studentPhone String
   parentPhone  String
+  gender       String   @default("UNKNOWN")
+  gradeLevel   String   @default("null")
   role         Role     @default(STUDENT)
   avatarUrl    String?
   isActive     Boolean  @default(true)
@@ -230,16 +232,16 @@ model OrderItem {
 
 // Transaction model
 model Transaction {
-  id          String   @id @default(uuid())
-  orderId     String   @unique
-  provider    String
-  providerRef String?
-  amountCents Int
-  currency    String   @default("EGP")
-  success     Boolean  @default(false)
-  rawResponse Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(uuid())
+  orderId       String   @unique
+  paymentMethod String // reference to Order.paymentMethod
+  code          String? // optional reference (could be bank code, transaction id, etc.)
+  amountCents   Int
+  currency      String   @default("EGP")
+  success       Boolean  @default(false)
+  rawResponse   Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   order Order @relation(fields: [orderId], references: [id])
 }

@@ -14,7 +14,7 @@ const upload = new tus.Upload(file, {
   chunkSize: 50 * 1024 * 1024, 
   metadata: {
     filename: "2025-06-11 22-29-15.mkv",
-    userId: "f09f958b-4c2c-474a-8781-9eadbdfa0ea8"
+    userId: "71f6ef47-bc9d-4446-9886-95a930a6da09"
   },
   onError(error) {
     console.log("Upload failed:", error);

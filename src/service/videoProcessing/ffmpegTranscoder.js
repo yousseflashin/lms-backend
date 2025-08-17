@@ -1,11 +1,12 @@
-// service/videoProcessing/ffmpegTranscoder.js
 const path = require('path');
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const ffmpeg = require('fluent-ffmpeg');
 const { ensureDir, getVideoHlsFolder } = require('../../utils/storageCreation');
 const logger = require('../../configs/logger');
+const prisma = require('../../configs/prismaClient'); // <-- Prisma client
 
+// ------- Renditions -------
 const RENDITIONS = [
   { name: '360p',  width: 640,  height: 360,  vb: '800k',  ab: '64k'  },
   { name: '480p',  width: 854,  height: 480,  vb: '1400k', ab: '96k'  },
@@ -88,7 +89,6 @@ function lockPath(dir) { return path.join(dir, LOCK_NAME); }
 async function acquireLock(dir) {
   await ensureDir(dir);
   const lp = lockPath(dir);
-  // If lock exists and is recent (<6h), assume active encoder and skip/respect it
   if (fsSync.existsSync(lp)) {
     try {
       const stat = await fs.stat(lp);
@@ -97,7 +97,6 @@ async function acquireLock(dir) {
         logger.warn(`Lock present for ${dir}, skipping start (age ${Math.round(ageMs/1000)}s).`);
         return false;
       }
-      // stale lock
       logger.warn(`Stale lock detected for ${dir}, removing and continuing.`);
       await fs.unlink(lp);
     } catch { /* ignore */ }
@@ -128,19 +127,48 @@ function getBandwidth(bitRateStr) {
   return parseInt(String(bitRateStr).replace(/[^\d]/g, ''), 10) * 1000;
 }
 
+// ------- DB helpers -------
+async function markLectureReady(lectureId, masterUrl, durationSec) {
+  try {
+    await prisma.lecture.update({
+      where: { id: lectureId },
+      data: {
+        videoProcessState: 'ready',
+        durationSec: Math.round(durationSec),
+      },
+    });
+    logger.info(`[DB] Lecture ${lectureId} marked ready.`);
+  } catch (e) {
+    logger.error(`[DB] Failed to update Lecture ${lectureId}: ${e.message}`);
+  }
+}
+
+async function markLectureDone(lectureId) {
+  try {
+    await prisma.lecture.update({
+      where: { id: lectureId },
+      data: { videoProcessState: 'done' },
+    });
+    logger.info(`[DB] Lecture ${lectureId} marked done.`);
+  } catch (e) {
+    logger.error(`[DB] Failed to finalize Lecture ${lectureId}: ${e.message}`);
+  }
+}
+
 // ------- Main entry -------
 async function transcodeToHlsProgressive(inputPath, meta) {
   if (!fsSync.existsSync(inputPath)) throw new Error(`Input file does not exist: ${inputPath}`);
 
-  const mediaDuration = await ffprobeDuration(inputPath); // used for resume sanity checks
+  const mediaDuration = await ffprobeDuration(inputPath);
   const expectedSegs = Math.ceil(mediaDuration / HLS_SEG_TIME);
   const outDir = await getVideoHlsFolder(meta);
+
   logger.info(`Output HLS directory: ${outDir.absolutePath} (duration ~${mediaDuration.toFixed(2)}s, expected ~${expectedSegs} segs)`);
 
   const renditions = RENDITIONS.map(normalizeDims);
   const completed = [];
 
-  // --- Step 1: 360p first (skip if complete; else resume) ---
+  // --- Step 1: 360p first ---
   const lowest = renditions[0];
   const lowestDir = path.join(outDir.absolutePath, lowest.name);
   await ensureDir(lowestDir);
@@ -150,14 +178,18 @@ async function transcodeToHlsProgressive(inputPath, meta) {
     completed.push(lowest);
     await writeMasterPlaylist(outDir.absolutePath, completed);
     logger.info(`Master created with ${lowest.name} (cached).`);
+    // mark DB as ready immediately
+    await markLectureReady(meta.lectureId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
   } else {
     await transcodeRendition(inputPath, outDir.absolutePath, lowest, mediaDuration, expectedSegs);
     completed.push(lowest);
     await writeMasterPlaylist(outDir.absolutePath, completed);
     logger.info(`Master created with ${lowest.name} (fresh).`);
+    // mark DB as ready immediately
+    await markLectureReady(meta.lectureId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
   }
 
-  // --- Step 2: Remaining in parallel (each skips if complete; resumes if partial) ---
+  // --- Step 2: Remaining renditions in parallel ---
   const remaining = renditions.slice(1);
   await Promise.all(remaining.map(async r => {
     const dir = path.join(outDir.absolutePath, r.name);
@@ -180,28 +212,26 @@ async function transcodeToHlsProgressive(inputPath, meta) {
     }
   }));
 
-  if (completed.length === 0) logger.warn('No renditions available to update master.m3u8');
+  // if all renditions are done, mark DB as done
+  if (completed.length === renditions.length) {
+    await markLectureDone(meta.lectureId);
+  }
 
   return path.join(outDir.relativePath, 'master.m3u8');
 }
 
-// ------- Per-rendition encode with TRUE resume & safety checks -------
+// ------- Per-rendition encode with resume -------
 async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedSegs) {
   const renditionDir = path.join(outDir, r.name);
   await ensureDir(renditionDir);
 
-  // Acquire per-rendition lock to prevent concurrent writers
   const gotLock = await acquireLock(renditionDir);
-  if (!gotLock) {
-    // Another worker is encoding — just return and let it finish
-    return;
-  }
+  if (!gotLock) return;
 
   const playlistPath = path.join(renditionDir, PLAYLIST_NAME);
   const segmentPattern = path.join(renditionDir, SEGMENT_BASENAME);
 
   try {
-    // Read resume state
     let existingPlaylist = fsSync.existsSync(playlistPath) ? fsSync.readFileSync(playlistPath, 'utf8') : '';
     const { elapsed: elapsedFromPl, hasEndlist } = existingPlaylist ? parsePlaylist(existingPlaylist) : { elapsed: 0, hasEndlist: false };
     const existingSegs = scanSegments(renditionDir);
@@ -209,15 +239,13 @@ async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedS
     const startNumber = lastIdx >= 0 ? lastIdx + 1 : 0;
     const appendMode = startNumber > 0;
 
-    // Sanity: if we already have >= expectedSegs and ENDLIST, mark done
     if (appendMode) {
       if (existingSegs.length >= expectedSegs && hasEndlist) {
-        logger.info(`[${r.name}] Already at or beyond expected segs (${existingSegs.length}/${expectedSegs}) with ENDLIST — skipping.`);
+        logger.info(`[${r.name}] Already complete — skipping.`);
         return;
       }
-      // If segments wildly exceed expected (~1.5x), refuse to append (guard against runaway)
       if (existingSegs.length > expectedSegs * 1.5) {
-        logger.warn(`[${r.name}] Existing segments (${existingSegs.length}) exceed 1.5x expected (${expectedSegs}). Not appending further.`);
+        logger.warn(`[${r.name}] Too many segments — refusing to append.`);
         return;
       }
     }
@@ -229,7 +257,6 @@ async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedS
     const seekSeconds = appendMode ? Math.max(0, Math.min(elapsedFromPl, mediaDuration - 0.01)) : 0;
     const remaining = Math.max(0, mediaDuration - seekSeconds);
     if (remaining < 0.5) {
-      // Nothing meaningful to encode; finalize ENDLIST if missing
       if (!hasEndlist) {
         existingPlaylist = fsSync.existsSync(playlistPath) ? fsSync.readFileSync(playlistPath, 'utf8') : '#EXTM3U\n';
         if (!existingPlaylist.includes('#EXT-X-ENDLIST')) {
@@ -237,15 +264,12 @@ async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedS
           logger.info(`[${r.name}] Wrote ENDLIST on near-complete resume.`);
         }
       }
-      logger.info(`[${r.name}] Nothing left to encode (remaining ${remaining.toFixed(3)}s)`);
       return;
     }
 
     const videoFilter = `scale=${r.width}:${r.height}:force_original_aspect_ratio=decrease,pad=${r.width}:${r.height}:(ow-iw)/2:(oh-ih)/2`;
-
     const cmd = ffmpeg(inputPath);
 
-    // TRUE resume: seek the input so we only encode the missing tail
     if (appendMode && seekSeconds > 0) {
       cmd.inputOptions(['-ss', seekSeconds.toFixed(3)]);
     }
@@ -278,7 +302,6 @@ async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedS
         throw err;
       })
       .on('end', async () => {
-        // Ensure ENDLIST exists at the end
         try {
           const content = await fs.readFile(playlistPath, 'utf8');
           if (!content.includes('#EXT-X-ENDLIST')) {
@@ -291,14 +314,12 @@ async function transcodeRendition(inputPath, outDir, r, mediaDuration, expectedS
       })
       .run();
 
-    // Wrap ffmpeg run into a promise that resolves on 'end'
     await new Promise((res, rej) => {
       cmd.once('end', res).once('error', rej);
     });
 
-    // Final sanity check: if still not complete, log a warning
     if (!isRenditionComplete(renditionDir)) {
-      logger.warn(`[${r.name}] Completed run but rendition not detected as complete. Check playlist/segments.`);
+      logger.warn(`[${r.name}] Completed run but rendition not detected as complete.`);
     } else {
       logger.info(`[${r.name}] Rendition complete.`);
     }

@@ -48,7 +48,6 @@ const checkoutController = async (req, res) => {
         const finalRelative = path.join(relativePath, req.file.filename);
 
         await fs.rename(req.file.path, finalAbsolute);
-
         paymentReceiptPath = finalRelative;
       } catch (err) {
         logger.error(`Receipt move error for user ${userId}: ${err.message}`);
@@ -78,7 +77,30 @@ const checkoutController = async (req, res) => {
           })),
         },
       },
+      include: { orderItems: true }, // ✅ fetch back orderItems so we can use them
     });
+
+    // Now create enrollments (for lecture/course products)
+    const enrollmentData = [];
+    for (const item of order.orderItems) {
+      if (item.productType === "LECTURE") {
+        for (let i = 0; i < item.quantity; i++) {
+          enrollmentData.push({
+            userId,
+            lectureId: item.productId, // productId must match lectureId
+            orderItemId: item.id,
+            status: "PENDING",
+          });
+        }
+      }
+    }
+
+    if (enrollmentData.length > 0) {
+      await prisma.enrollment.createMany({
+        data: enrollmentData,
+        skipDuplicates: true, // won’t throw if user already enrolled
+      });
+    }
 
     // Clear the cart
     await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
@@ -89,5 +111,6 @@ const checkoutController = async (req, res) => {
     return ApiError(res, "Failed to complete checkout.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
+
 
 module.exports = checkoutController;

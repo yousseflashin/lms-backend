@@ -14,12 +14,11 @@ const options = {
     },
     servers: [
       {
-       url: 'http://127.0.0.1:' + process.env.SERVER_PORT || 3000,
-
+        url: 'http://127.0.0.1:' + (process.env.ADMIN_SERVER_PORT || 3001),
         description: "Development server",
       },
       {
-        url: `${process.env.SWAGGER_BASE_URL + process.env.SERVER_PORT}`,
+        url: `${process.env.SWAGGER_BASE_URL || 'https://api.lms-chemistry.com'}`,
         description: "Production server",
       },
     ],

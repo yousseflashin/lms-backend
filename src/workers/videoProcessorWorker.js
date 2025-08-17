@@ -36,7 +36,8 @@ async function startWorker() {
         const meta = {
           yearTitle: payload.yearTitle,
           courseTitle: payload.courseTitle,
-          lectureTitle: payload.lectureTitle
+          lectureTitle: payload.lectureTitle,
+          lectureId: payload.lectureId
         };
 
         // ✅ This function won't throw on single rendition fail anymore

@@ -13,11 +13,10 @@ const logger = require("../../../configs/logger");
 const updateChapter = async (req, res) => {
   try {
     const { id } = req.params;
-    const { courseId, title, order } = req.body;
 
     const updatedChapter = await prisma.chapter.update({
       where: { id },
-      data: { courseId, title, order },
+      data: { ...req.body},
     });
 
     return ApiSuccess(res, updatedChapter, "Chapter updated successfully.", HTTP_200_SUCCESS);

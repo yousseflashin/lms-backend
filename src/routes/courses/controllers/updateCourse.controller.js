@@ -14,11 +14,9 @@ const logger = require("../../../configs/logger");
 const updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
-    const { yearId, title, description, mentorId } = req.body;
-
     const updatedCourse = await prisma.course.update({
       where: { id },
-      data: { yearId, title, description, mentorId },
+      data: { ...req.body },
     });
 
     return ApiSuccess(res, updatedCourse, "Course updated successfully.", HTTP_200_SUCCESS);

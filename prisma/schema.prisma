@@ -47,7 +47,7 @@ model User {
   firstName    String
   lastName     String
   passwordHash String
-  studentPhone String
+  studentPhone String   @unique
   parentPhone  String
   gender       String   @default("UNKNOWN")
   gradeLevel   String   @default("null")

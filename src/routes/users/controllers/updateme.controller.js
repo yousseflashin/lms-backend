@@ -12,6 +12,9 @@ const { getImageFolder } = require("../../../utils/storageCreation");
 const fs = require("fs").promises;
 const path = require("path");
 
+// Helper to check non-empty values
+const isNonEmpty = (value) => value !== undefined && value !== null && value.toString().trim() !== "";
+
 const updateMeController = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -21,10 +24,12 @@ const updateMeController = async (req, res) => {
       studentPhone,
       parentPhone,
       currentPassword,
+      gender,
+      gradeLevel,
       newPassword,
     } = req.body;
 
-    // Check if user exists
+    // Fetch user
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -34,6 +39,9 @@ const updateMeController = async (req, res) => {
         lastName: true,
         studentPhone: true,
         parentPhone: true,
+        role: true,
+        gender: true,
+        gradeLevel: true,
         avatarUrl: true,
         passwordHash: true,
       },
@@ -44,9 +52,9 @@ const updateMeController = async (req, res) => {
     }
 
     // Handle password update
-    let updatedPasswordHash = undefined;
-    if (newPassword) {
-      if (!currentPassword) {
+    let updatedPasswordHash;
+    if (isNonEmpty(newPassword)) {
+      if (!isNonEmpty(currentPassword)) {
         return ApiError(
           res,
           "Current password is required to update password.",
@@ -56,42 +64,43 @@ const updateMeController = async (req, res) => {
 
       const isMatch = await comparePassword(currentPassword, user.passwordHash);
       if (!isMatch) {
-        return ApiError(
-          res,
-          "Current password is incorrect.",
-          HTTP_400_BAD_REQUEST
-        );
+        return ApiError(res, "Current password is incorrect.", HTTP_400_BAD_REQUEST);
       }
 
       updatedPasswordHash = await hashPassword(newPassword);
     }
 
-    // Prepare update data
+    // Build update data dynamically
     let updateData = {
-      firstName: firstName ?? user.firstName,
-      lastName: lastName ?? user.lastName,
-      studentPhone: studentPhone ?? user.studentPhone,
-      parentPhone: parentPhone ?? user.parentPhone,
+      ...(isNonEmpty(firstName) && { firstName }),
+      ...(isNonEmpty(lastName) && { lastName }),
+      ...(isNonEmpty(studentPhone) && { studentPhone }),
+      ...(isNonEmpty(parentPhone) && { parentPhone }),
+      ...(isNonEmpty(gender) && { gender }),
+      ...(isNonEmpty(gradeLevel) && { gradeLevel }),
       ...(updatedPasswordHash && { passwordHash: updatedPasswordHash }),
     };
 
-    // Handle avatar upload if provided
+    // Handle avatar upload
     if (req.file) {
-      const type = "users";
       try {
-        const { absolutePath, relativePath } = await getImageFolder(type, user.id);
+        const { absolutePath, relativePath } = await getImageFolder("users", user.id);
         const finalAbsolute = path.join(absolutePath, req.file.filename);
         const finalRelative = path.join(relativePath, req.file.filename);
 
         await fs.rename(req.file.path, finalAbsolute);
-
         updateData.avatarUrl = finalRelative;
       } catch (err) {
         logger.error(`Avatar move error for user ${user.id}: ${err.message}`);
       }
     }
 
-    // Update user data
+    // If no fields to update, return early
+    if (Object.keys(updateData).length === 0) {
+      return ApiSuccess(res, user, "No changes provided.", HTTP_200_SUCCESS);
+    }
+
+    // Update user
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: updateData,
@@ -103,22 +112,16 @@ const updateMeController = async (req, res) => {
         studentPhone: true,
         parentPhone: true,
         avatarUrl: true,
+        role: true,
+        gender: true,
+        gradeLevel: true,
       },
     });
 
-    return ApiSuccess(
-      res,
-      updatedUser,
-      "Profile updated successfully.",
-      HTTP_200_SUCCESS
-    );
+    return ApiSuccess(res, updatedUser, "Profile updated successfully.", HTTP_200_SUCCESS);
   } catch (error) {
     logger.error(`UpdateMe error: ${error.message}`);
-    return ApiError(
-      res,
-      "Failed to update profile, please try again later.",
-      HTTP_500_INTERNAL_SERVER_ERROR
-    );
+    return ApiError(res, "Failed to update profile, please try again later.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

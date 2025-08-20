@@ -11,11 +11,21 @@ const logger = require("../../../configs/logger");
 
 const loginController = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { identifier, password } = req.body; 
+    // identifier = could be email OR studentPhone
 
-    // Find user by email
-    const user = await prisma.user.findUnique({
-      where: { email },
+    if (!identifier || !password) {
+      return ApiError(res, "Identifier and password are required.", HTTP_400_BAD_REQUEST);
+    }
+
+    // Find user by email OR studentPhone
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: identifier },
+          { studentPhone: identifier },
+        ],
+      },
       select: {
         id: true,
         email: true,
@@ -25,10 +35,10 @@ const loginController = async (req, res) => {
         parentPhone: true,
         avatarUrl: true,
         role: true,
-        passwordHash: true, // needed for comparison
+        passwordHash: true,
       },
     });
-
+  
     if (!user) {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }

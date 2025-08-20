@@ -6,15 +6,13 @@ const {
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 
-
 const updateYear = async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, order } = req.body;
 
     const updatedYear = await prisma.year.update({
       where: { id },
-      data: { title, order },
+      data: { ...req.body }, // directly update using request body
     });
 
     return ApiSuccess(res, updatedYear, "Year updated successfully.", HTTP_200_SUCCESS);
@@ -24,7 +22,4 @@ const updateYear = async (req, res) => {
   }
 };
 
-
-
 module.exports = updateYear;
-

@@ -101,16 +101,15 @@ paths:
             schema:
               type: object
               properties:
-                email:
+                identifier:
                   type: string
-                  format: email
-                  example: student@example.com
+                  format: identifier
                 password:
                   type: string
                   format: password
                   example: "SecurePassword123!"
               required:
-                - email
+                - identifier
                 - password
       responses:
         "200":
@@ -224,6 +223,12 @@ paths:
                   type: string
                   example: "+201098765432"
                   description: Parent phone number
+                gender:
+                  type: string
+                  example: "gender"
+                gradeLevel:
+                  type: string
+                  example: "3 sacondry"
                 image:
                   type: string
                   format: binary

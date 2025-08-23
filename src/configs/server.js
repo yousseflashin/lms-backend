@@ -9,12 +9,13 @@ const logger = require("./logger");
 const { ApiError } = require("../utils/apiResponse");
 const { HTTP_404_NOT_FOUND } = require("../utils/statusCodes");
 //const prisma = require("./prismaClient");
-const { connectProducer } = require("./kafka");
-const {startWorker} = require("../workers/videoProcessorWorker");
+const { connectProducer, createTopics } = require("./kafka");  // ✅ include createTopics
+const { startWorker } = require("../workers/videoProcessorWorker");
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3001;
 
+// ---- middlewares ----
 app.use((req, res, next) => {
   const start = Date.now();
   res.on("finish", () => {
@@ -41,6 +42,8 @@ app.use(express.json());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(specs));
 
 app.use(mainRouter);
+
+// static uploads
 const uploadDir = path.join(__dirname, "../../uploads");
 app.use(
   "/uploads",
@@ -52,6 +55,7 @@ app.use(
   })
 );
 
+// rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -60,23 +64,38 @@ const limiter = rateLimit({
 
 app.use(limiter);
 
+// 404
 app.all("*", (req, res) => {
   return ApiError(res, "Route not found", HTTP_404_NOT_FOUND);
 });
 
-
-
+// ---- startup ----
 app.listen(ADMIN_SERVER_PORT, "127.0.0.1", async () => {
   logger.info(`Server running on port ${ADMIN_SERVER_PORT}`);
-  await connectProducer();   // <<<< Connect Kafka producer here
-   logger.info("Kafka producer connected");
-  await connect_database();
-    startWorker().catch(err => {
-    logger.error('Video worker failed to start', err);
-  });
 
+  try {
+    // ✅ Ensure topics exist before using Kafka
+    await createTopics();
+    logger.info("Kafka topics created/verified");
+
+    // ✅ Connect producer once globally
+    await connectProducer();
+    logger.info("Kafka producer connected");
+
+    // ✅ Connect DB
+    await connect_database();
+
+    // ✅ Start worker
+    startWorker().catch(err => {
+      logger.error("Video worker failed to start", err);
+    });
+  } catch (err) {
+    logger.error("Startup error:", err);
+    process.exit(1);
+  }
 });
 
+// ---- process handlers ----
 process.on("unhandledRejection", (err) => {
   logger.error(err.message);
 });
@@ -86,7 +105,9 @@ process.on("uncaughtException", (err) => {
 });
 
 process.on("SIGINT", async () => {
-  await prisma.$disconnect();
+  if (prisma) {
+    await prisma.$disconnect();
+  }
   process.exit(0);
 });
 

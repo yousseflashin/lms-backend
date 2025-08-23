@@ -48,7 +48,7 @@ model User {
   lastName     String
   passwordHash String
   studentPhone String   @unique
-  parentPhone  String
+  parentPhone  String?
   gender       String   @default("UNKNOWN")
   gradeLevel   String   @default("null")
   role         Role     @default(STUDENT)
@@ -205,6 +205,7 @@ model Order {
   phoneNumber       String
   parentPhoneNumber String?
   deliveryAddress   String
+  learningCenter    String? // e.g., "Downtown Center"
   paymentMethod     String? // e.g., "bank_transfer", "credit_card", "paypal"
   paymentReceipt    String? // URL or path to uploaded receipt
 

@@ -10,14 +10,14 @@ const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 
 const updateOrderStatusController = async (req, res) => {
-  const { orderId } = req.params;
-  const { status, approverId, note, transaction } = req.body;
-
-  if (!["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(status)) {
-    return ApiError(res, "Invalid status provided.", HTTP_400_BAD_REQUEST);
-  }
-
   try {
+    const { orderId,status, note, transaction } = req.body;
+  
+    if (!["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(status)) {
+      return ApiError(res, "Invalid status provided.", HTTP_400_BAD_REQUEST);
+    }
+    
+    const approverId = req.user.id;
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: { orderItems: true },

@@ -51,6 +51,7 @@ const createLecture = async (req, res) => {
     const lectureTitleSanitized = sanitizeName(title);
 
     // ------------------- 3. Move video to raw folder -------------------
+    logger.info(`lectureTitle: ${lectureTitleSanitized}`);
     const destFolder = await getVideoRawFolder({ yearTitle, courseTitle, lectureTitle: lectureTitleSanitized });
     const masterURL = await getVideoHlsFolder({yearTitle, courseTitle, lectureTitle: lectureTitleSanitized })
     //await ensureDir(destFolder);

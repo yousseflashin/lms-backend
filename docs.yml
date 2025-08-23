@@ -1135,6 +1135,10 @@ paths:
                   type: string
                   example: "+201098765432"
                   description: Parent's phone number
+                learningCenter:
+                  type: string
+                  example: "Downtown Center"
+                  description: Learning center (optional)
                 deliveryAddress:
                   type: string
                   example: "123 Main St, Cairo, Egypt"
@@ -1190,12 +1194,11 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /api/paymentTransactions/approve:
-    post:
+  /api/paymentTransactions/update-status:
+    patch:
       security:
         - BearerAuth: []
-      summary: Approve order (Admin only)
+      summary: Update order status (Admin only)
       tags: [Payment & Orders]
       requestBody:
         required: true
@@ -1207,20 +1210,52 @@ paths:
                 orderId:
                   type: string
                   example: "order-id-123"
+                status:
+                  type: string
+                  enum: [PENDING, APPROVED, REJECTED, CANCELLED]
+                  example: APPROVED
                 note:
                   type: string
                   example: "Payment verified"
-                  description: Optional approval note
+                  description: Optional note by approver
+                transaction:
+                  type: object
+                  description: Optional transaction details
+                  properties:
+                    code:
+                      type: string
+                      example: "TXN-98765"
+                    amountCents:
+                      type: integer
+                      example: 150000
+                    currency:
+                      type: string
+                      example: "EGP"
+                    success:
+                      type: boolean
+                      example: true
+                    rawResponse:
+                      type: object
+                      example:
+                        provider: "Stripe"
+                        responseId: "resp_12345"
               required:
                 - orderId
+                - status
       responses:
         "200":
-          description: Order approved successfully
+          description: Order status updated successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
+                type: object
                 properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Order status updated successfully."
                   data:
                     $ref: "#/components/schemas/Order"
         "400":
@@ -1231,7 +1266,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /api/paymentTransactions/list:
     get:
       security:

@@ -4,7 +4,7 @@
   "main": "index.js",
   "scripts": {
     "prod": "node src/index.js",
-    "dev": "nodemon src/index.js",
+    "dev": "nodemon --watch src --ignore uploads --ignore logs src/index.js",
     "generate": "npx prisma generate",
     "migrate": "npx prisma migrate dev"
   },

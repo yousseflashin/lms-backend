@@ -7,16 +7,16 @@ const BASE_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '../../up
 // Combined folder structure
 const FOLDER_STRUCTURE = {
   videoAttachment: {
-    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle'],
+    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle'],
     videos: {
-      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'videos', 'raw'],
-      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'videos', 'hls']
+      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'videos', 'raw'],
+      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'videos', 'hls']
     },
     attachments: {
-      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'pdf'],
-      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'slides'],
-      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'assignments'],
-      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTiltle', 'attachments', 'quizzes']
+      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'pdf'],
+      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'slides'],
+      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'assignments'],
+      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'quizzes']
     }
   },
   images: {
@@ -62,32 +62,32 @@ async function getAndEnsureFolder(parts, params) {
 }
 
 // Raw video
-async function getVideoRawFolder({ yearTitle, courseTitle, lectureTiltle }) {
+async function getVideoRawFolder({ yearTitle, courseTitle, lectureTitle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.raw, {
     yearTitle,
     courseTitle,
-    lectureTiltle
+    lectureTitle
   });
 }
 
 // HLS video
-async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTiltle }) {
+async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTitle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.hls, {
     yearTitle,
     courseTitle,
-    lectureTiltle,
+    lectureTitle,
   });
 }
 
 // Attachments
-async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTiltle }) {
+async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle }) {
   if (!FOLDER_STRUCTURE.videoAttachment.attachments[type]) {
     throw new Error(`Invalid attachment type: ${type}`);
   }
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.attachments[type], {
     yearTitle,
     courseTitle,
-   lectureTiltle
+   lectureTitle
   });
 }
 

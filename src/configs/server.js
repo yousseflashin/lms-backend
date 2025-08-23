@@ -48,12 +48,21 @@ const uploadDir = path.join(__dirname, "../../uploads");
 app.use(
   "/uploads",
   express.static(uploadDir, {
-    setHeaders: (res, path) => {
+    setHeaders: (res, filePath) => {
+      // CORS headers
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+
+      // Set correct MIME type for HLS
+      if (filePath.endsWith(".m3u8")) {
+        res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+      } else if (filePath.endsWith(".ts")) {
+        res.setHeader("Content-Type", "video/MP2T");
+      }
     },
   })
 );
+
 
 // rate limiting
 const limiter = rateLimit({

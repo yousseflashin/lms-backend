@@ -844,6 +844,12 @@ paths:
       summary: Get all lectures
       tags: [Lectures]
       parameters:
+        # Lecture filters
+        - in: query
+          name: id
+          schema:
+            type: string
+          description: Filter by lecture ID
         - in: query
           name: chapterId
           schema:
@@ -853,12 +859,95 @@ paths:
           name: title
           schema:
             type: string
-          description: Filter by title
+          description: Filter by lecture title (case-insensitive)
         - in: query
           name: purchasable
           schema:
             type: boolean
           description: Filter by purchasable status
+        - in: query
+          name: min_price
+          schema:
+            type: integer
+          description: Filter lectures with price >= min_price
+        - in: query
+          name: max_price
+          schema:
+            type: integer
+          description: Filter lectures with price <= max_price
+        - in: query
+          name: created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter lectures created after this date
+        - in: query
+          name: created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter lectures created before this date
+
+        # Enrollment filters
+        - in: query
+          name: enrollmentId
+          schema:
+            type: string
+          description: Filter by enrollment ID
+        - in: query
+          name: enrollmentUserId
+          schema:
+            type: string
+          description: Filter by user ID of the enrollment
+        - in: query
+          name: enrollmentStatus
+          schema:
+            type: string
+            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
+          description: Filter by enrollment status
+        - in: query
+          name: enrollmentOrderItemId
+          schema:
+            type: string
+          description: Filter by order item ID of the enrollment
+        - in: query
+          name: enrollmentGrantedFrom
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments granted after this date
+        - in: query
+          name: enrollmentGrantedTo
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments granted before this date
+        - in: query
+          name: enrollmentExpiresFrom
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments expiring after this date
+        - in: query
+          name: enrollmentExpiresTo
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments expiring before this date
+        - in: query
+          name: enrollmentCreatedFrom
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created after this date
+        - in: query
+          name: enrollmentCreatedTo
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created before this date
+
+        # Pagination & Sorting
         - in: query
           name: limit
           schema:
@@ -871,6 +960,19 @@ paths:
             type: integer
             default: 1
           description: Page number
+        - in: query
+          name: sort_by
+          schema:
+            type: string
+            enum: [title, priceCents, durationSec, createdAt, updatedAt]
+          description: Field to sort lectures by
+        - in: query
+          name: sort_order
+          schema:
+            type: string
+            enum: [asc, desc]
+          description: Sort order
+
       responses:
         "200":
           description: Lectures retrieved successfully
@@ -882,7 +984,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Lecture"
+                      $ref: "#/components/schemas/LectureWithEnrollments"
         "404":
           $ref: "#/components/responses/NotFound"
 

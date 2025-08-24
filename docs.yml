@@ -956,6 +956,134 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/lecture/list-enrollments:
+    get:
+      security:
+        - BearerAuth: []
+      summary: List or check enrollments
+      description: >
+        - List enrollments with filters, pagination, and sorting.  
+        - If both `userId` and `lectureId` are provided, it will check and return a single enrollment.
+      tags: [Lectures]
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: string
+          description: Filter by enrollment ID
+        - in: query
+          name: lectureId
+          schema:
+            type: string
+          description: Filter by lecture ID or check enrollment with userId
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
+          description: Filter by enrollment status
+        - in: query
+          name: created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created after this date
+        - in: query
+          name: created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created before this date
+        - in: query
+          name: granted_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments granted after this date
+        - in: query
+          name: granted_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments granted before this date
+        - in: query
+          name: expires_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments expiring after this date
+        - in: query
+          name: expires_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments expiring before this date
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+          description: Number of results per page
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Page number for pagination
+        - in: query
+          name: sort_by
+          schema:
+            type: string
+            enum: [createdAt, grantedAt, expiresAt, status]
+            default: createdAt
+          description: Field to sort results by
+        - in: query
+          name: sort_order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sorting order
+      responses:
+        "200":
+          description: Enrollments retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/Enrollment"
+                      - type: object
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Enrollment"
+                          pagination:
+                            type: object
+                            properties:
+                              currentPage:
+                                type: integer
+                                example: 1
+                              totalPages:
+                                type: integer
+                                example: 3
+                              totalItems:
+                                type: integer
+                                example: 25
+                              pageSize:
+                                type: integer
+                                example: 10
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # ===== FILE UPLOAD ENDPOINTS =====
   /api/lecture/files:

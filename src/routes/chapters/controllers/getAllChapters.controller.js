@@ -13,6 +13,7 @@ const getAllChapters = async (req, res) => {
     const {
       id,
       courseId,
+      yearId, // ✅ filter by year
       title,
       created_from,
       created_to,
@@ -52,8 +53,11 @@ const getAllChapters = async (req, res) => {
 
     // ---- FETCH ----
     let allChapters = await prisma.chapter.findMany({
-      where: filters,
-      include: { course: true, lectures: true },
+      where: {
+        ...filters,
+        course: yearId ? { yearId } : undefined, // ✅ filter by year via relation
+      },
+      include: { course: { include: { year: true } }, lectures: true },
     });
 
     if (!allChapters.length) {

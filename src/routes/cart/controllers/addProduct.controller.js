@@ -10,7 +10,7 @@ const logger = require("../../../configs/logger");
 const addToCartController = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { productType, productId, title, priceCents, quantity = 1 } = req.body;
+    const { productType, productId, quantity = 1 } = req.body;
 
     // Find or create cart
     let cart = await prisma.cart.findUnique({ where: { userId } });
@@ -20,19 +20,61 @@ const addToCartController = async (req, res) => {
 
     // Check if item already exists
     const existingItem = await prisma.cartItem.findUnique({
-      where: { cartId_productType_productId: { cartId: cart.id, productType, productId } }
+      where: {
+        cartId_productType_productId: {
+          cartId: cart.id,
+          productType,
+          productId,
+        },
+      },
     });
 
+    // 🚫 If lecture already exists -> block
+    if (existingItem && productType === "LECTURE") {
+      return ApiError(
+        res,
+        "You have already added this lecture to your cart.",
+        HTTP_400_BAD_REQUEST
+      );
+    }
+
+    let title, priceCents;
+
+    if (productType === "LECTURE") {
+      // ✅ Fetch details from Lecture model
+      const lecture = await prisma.lecture.findUnique({
+        where: { id: productId },
+      });
+
+      if (!lecture || !lecture.purchasable) {
+        return ApiError(res, "Lecture not available for purchase.", HTTP_400_BAD_REQUEST);
+      }
+
+      title = lecture.title;
+      priceCents = lecture.priceCents;
+    } else {
+      // ✅ Other product types: trust client input (or fetch from relevant model)
+      title = req.body.title;
+      priceCents = req.body.priceCents;
+    }
+
     if (existingItem) {
-      // Increment quantity
+      // Non-lecture case: increment
       await prisma.cartItem.update({
         where: { id: existingItem.id },
-        data: { quantity: existingItem.quantity + quantity }
+        data: { quantity: existingItem.quantity + quantity },
       });
     } else {
-      // Add new item
+      // Create new cart item
       await prisma.cartItem.create({
-        data: { cartId: cart.id, productType, productId, title, priceCents, quantity }
+        data: {
+          cartId: cart.id,
+          productType,
+          productId,
+          title,
+          priceCents,
+          quantity,
+        },
       });
     }
 

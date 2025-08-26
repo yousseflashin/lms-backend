@@ -73,7 +73,7 @@ model User {
 model Year {
   id        String   @id @default(uuid())
   title     String // e.g., "Third Secondary"
-  order     Int // Used for sorting (e.g., 1, 2, 3...)
+  order     Int? // Used for sorting (e.g., 1, 2, 3...)
   courses   Course[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -101,7 +101,7 @@ model Chapter {
   id        String    @id @default(uuid())
   courseId  String
   title     String
-  order     Int
+  order     Int?
   lectures  Lecture[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -201,10 +201,10 @@ model Order {
   approverId        String?
   approvedAt        DateTime?
   note              String?
-  fullName          String
+  fullName          String?
   phoneNumber       String
   parentPhoneNumber String?
-  deliveryAddress   String
+  deliveryAddress   String?
   learningCenter    String? // e.g., "Downtown Center"
   paymentMethod     String? // e.g., "bank_transfer", "credit_card", "paypal"
   paymentReceipt    String? // URL or path to uploaded receipt

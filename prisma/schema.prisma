@@ -43,7 +43,7 @@ enum EnrollmentStatus {
 // User model
 model User {
   id           String   @id @default(uuid())
-  email        String   @unique
+  email        String?
   firstName    String
   lastName     String
   passwordHash String

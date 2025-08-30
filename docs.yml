@@ -65,7 +65,6 @@ paths:
                   format: binary
                   description: Optional profile picture
               required:
-                - email
                 - firstName
                 - lastName
                 - studentPhone

@@ -8,7 +8,7 @@ const registerController = require("./controllers/register.controller");
 const loginController = require("./controllers/login.controller");
 
 
-// // Auth routes
+// Auth routes
 authRouter.post("/register", uploadHandling(upload.single("avatar")), registerController);
 authRouter.post("/login", loginController);
 

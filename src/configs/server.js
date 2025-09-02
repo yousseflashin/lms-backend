@@ -13,6 +13,8 @@ const { connectProducer, createTopics } = require("./kafka");  // ✅ include cr
 const { startWorker } = require("../workers/videoProcessorWorker");
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
+const isEnrolled = require("../middlewares/isEnrolled");
+const isAuthenticated = require("../middlewares/isAuthenticated");
 const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3001;
 
 // ---- middlewares ----
@@ -47,6 +49,8 @@ app.use(mainRouter);
 const uploadDir = path.join(__dirname, "../../uploads");
 app.use(
   "/uploads",
+  isAuthenticated,
+  isEnrolled,
   express.static(uploadDir, {
     setHeaders: (res, filePath) => {
       // CORS headers

@@ -7,16 +7,16 @@ const BASE_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '../../up
 // Combined folder structure
 const FOLDER_STRUCTURE = {
   videoAttachment: {
-    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle'],
+    base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId'],
     videos: {
-      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'videos', 'raw'],
-      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'videos', 'hls']
+      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'videos', 'raw'],
+      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'videos', 'hls']
     },
     attachments: {
-      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'pdf'],
-      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'slides'],
-      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'assignments'],
-      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', 'attachments', 'quizzes']
+      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'pdf'],
+      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'slides'],
+      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'assignments'],
+      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'quizzes']
     }
   },
   images: {
@@ -44,7 +44,9 @@ async function ensureDir(dirPath) {
 function buildPath(parts, params = {}) {
   return path.join(
     BASE_UPLOAD_DIR,
-    ...parts.map(p => p.startsWith(':') ? sanitizeName(params[p.slice(1)]) : p)
+    ...parts.map((p) =>
+      p.startsWith(':') ? sanitizeName(params[p.slice(1)]) : p
+    )
   );
 }
 
@@ -62,32 +64,35 @@ async function getAndEnsureFolder(parts, params) {
 }
 
 // Raw video
-async function getVideoRawFolder({ yearTitle, courseTitle, lectureTitle }) {
+async function getVideoRawFolder({ yearTitle, courseTitle, lectureTitle, lectureId }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.raw, {
     yearTitle,
     courseTitle,
-    lectureTitle
+    lectureTitle,
+    lectureId
   });
 }
 
 // HLS video
-async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTitle }) {
+async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTitle, lectureId }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.hls, {
     yearTitle,
     courseTitle,
     lectureTitle,
+    lectureId
   });
 }
 
 // Attachments
-async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle }) {
+async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle, lectureId }) {
   if (!FOLDER_STRUCTURE.videoAttachment.attachments[type]) {
     throw new Error(`Invalid attachment type: ${type}`);
   }
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.attachments[type], {
     yearTitle,
     courseTitle,
-   lectureTitle
+    lectureTitle,
+    lectureId
   });
 }
 

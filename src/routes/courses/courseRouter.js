@@ -4,15 +4,15 @@ const courseRouter = express.Router();
 const isAdmin = require("../../middlewares/isAdmin");
 
 
-const createYear = require("./controllers/createCourse.controller");
-const deleteYear = require("./controllers/deleteCourse.controller");
-const getAllYears = require("./controllers/getAllCourses.controller");
-const updateYear = require("./controllers/updateCourse.controller");
+const createCourse = require("./controllers/createCourse.controller");
+const deleteCourse = require("./controllers/deleteCourse.controller");
+const getAllCourses = require("./controllers/getAllCourses.controller");
+const updateCourse = require("./controllers/updateCourse.controller");
 
 // // Auth routes
-courseRouter.post("/create-ed-course",isAdmin, createYear);
-courseRouter.delete("/delete-ed-course",isAdmin, deleteYear);
-courseRouter.get("/ed-courses", getAllYears);
-courseRouter.patch("/update-ed-course",isAdmin, updateYear);
+courseRouter.post("/create-ed-course", isAdmin, createCourse);
+courseRouter.delete("/delete-ed-course/:id", isAdmin, deleteCourse);
+courseRouter.get("/ed-courses", getAllCourses);
+courseRouter.patch("/update-ed-course/:id", isAdmin, updateCourse);
 
 module.exports = courseRouter;

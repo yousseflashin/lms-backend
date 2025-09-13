@@ -9,14 +9,14 @@ const logger = require("../../../configs/logger");
 
 const removeFromCartController = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.user_id;
     const { productType, productId } = req.body;
 
     const cart = await prisma.cart.findUnique({ where: { userId } });
     if (!cart) return ApiError(res, "Cart not found.", HTTP_400_BAD_REQUEST);
 
     await prisma.cartItem.deleteMany({
-      where: { cartId: cart.id, productType, productId }
+      where: { cartId: cart.cart_id, productType, productId }
     });
 
     return ApiSuccess(res, null, "Product removed from cart.", HTTP_200_SUCCESS);

@@ -12,7 +12,7 @@ const deleteYear = async (req, res) => {
     const { id } = req.params;
 
     await prisma.year.delete({
-      where: { id },
+      where: { year_id: id },
     });
 
     return ApiSuccess(res, null, "Year deleted successfully.", HTTP_204_NO_CONTENT);

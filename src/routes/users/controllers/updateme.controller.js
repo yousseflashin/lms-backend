@@ -5,35 +5,33 @@ const {
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
-const comparePassword = require("../../../utils/comparePassword");
-const hashPassword = require("../../../utils/hashPassword");
 const logger = require("../../../configs/logger");
 const { getImageFolder } = require("../../../utils/storageCreation");
 const fs = require("fs").promises;
 const path = require("path");
 
 // Helper to check non-empty values
-const isNonEmpty = (value) => value !== undefined && value !== null && value.toString().trim() !== "";
+const isNonEmpty = (value) =>
+  value !== undefined && value !== null && value.toString().trim() !== "";
 
 const updateMeController = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.user_id;
     const {
       firstName,
       lastName,
       studentPhone,
       parentPhone,
-      currentPassword,
       gender,
-      gradeLevel,
+      Year_id,
       newPassword,
     } = req.body;
 
-    // Fetch user
+    // Fetch current user
     const user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { user_id: userId },
       select: {
-        id: true,
+        user_id: true,
         email: true,
         firstName: true,
         lastName: true,
@@ -51,25 +49,6 @@ const updateMeController = async (req, res) => {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }
 
-    // Handle password update
-    let updatedPasswordHash;
-    if (isNonEmpty(newPassword)) {
-      if (!isNonEmpty(currentPassword)) {
-        return ApiError(
-          res,
-          "Current password is required to update password.",
-          HTTP_400_BAD_REQUEST
-        );
-      }
-
-      const isMatch = await comparePassword(currentPassword, user.passwordHash);
-      if (!isMatch) {
-        return ApiError(res, "Current password is incorrect.", HTTP_400_BAD_REQUEST);
-      }
-
-      updatedPasswordHash = await hashPassword(newPassword);
-    }
-
     // Build update data dynamically
     let updateData = {
       ...(isNonEmpty(firstName) && { firstName }),
@@ -77,35 +56,55 @@ const updateMeController = async (req, res) => {
       ...(isNonEmpty(studentPhone) && { studentPhone }),
       ...(isNonEmpty(parentPhone) && { parentPhone }),
       ...(isNonEmpty(gender) && { gender }),
-      ...(isNonEmpty(gradeLevel) && { gradeLevel }),
-      ...(updatedPasswordHash && { passwordHash: updatedPasswordHash }),
+      ...(isNonEmpty(newPassword) && { passwordHash: newPassword }), // ⚠ plain text
     };
+
+    // If Year is being updated → also update gradeLevel
+    if (isNonEmpty(Year_id)) {
+      const year = await prisma.year.findUnique({
+        where: { year_id: Year_id },
+      });
+
+      if (!year) {
+        return ApiError(res, "Year not found.", HTTP_400_BAD_REQUEST);
+      }
+
+      updateData.Year_id = Year_id;
+      updateData.gradeLevel = year.grade ? year.grade.toString() : year.title;
+    }
 
     // Handle avatar upload
     if (req.file) {
       try {
-        const { absolutePath, relativePath } = await getImageFolder("users", user.id);
+        const { absolutePath, relativePath } = await getImageFolder("users", user.user_id);
         const finalAbsolute = path.join(absolutePath, req.file.filename);
         const finalRelative = path.join(relativePath, req.file.filename);
 
         await fs.rename(req.file.path, finalAbsolute);
+
+        // Optionally delete old avatar if exists
+        if (user.avatarUrl) {
+          const oldPath = path.join(process.cwd(), user.avatarUrl);
+          fs.unlink(oldPath).catch(() => { });
+        }
+
         updateData.avatarUrl = finalRelative;
       } catch (err) {
-        logger.error(`Avatar move error for user ${user.id}: ${err.message}`);
+        logger.error(`Avatar move error for user ${user.user_id}: ${err.message}`);
       }
     }
 
-    // If no fields to update, return early
+    // If no fields to update
     if (Object.keys(updateData).length === 0) {
       return ApiSuccess(res, user, "No changes provided.", HTTP_200_SUCCESS);
     }
 
     // Update user
     const updatedUser = await prisma.user.update({
-      where: { id: userId },
+      where: { user_id: userId },
       data: updateData,
       select: {
-        id: true,
+        user_id: true,
         email: true,
         firstName: true,
         lastName: true,
@@ -115,13 +114,21 @@ const updateMeController = async (req, res) => {
         role: true,
         gender: true,
         gradeLevel: true,
+        Year_id: true,
       },
     });
 
     return ApiSuccess(res, updatedUser, "Profile updated successfully.", HTTP_200_SUCCESS);
   } catch (error) {
-    logger.error(`UpdateMe error: ${error.message}`);
-    return ApiError(res, "Failed to update profile, please try again later.", HTTP_500_INTERNAL_SERVER_ERROR);
+    logger.error(`UpdateMe error: ${error.message}\n${error.stack}`);
+    if (error.code === "P2002") {
+      return ApiError(res, "Phone number already in use.", HTTP_400_BAD_REQUEST);
+    }
+    return ApiError(
+      res,
+      "Failed to update profile, please try again later.",
+      HTTP_500_INTERNAL_SERVER_ERROR
+    );
   }
 };
 

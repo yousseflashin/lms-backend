@@ -7,6 +7,10 @@ const YEAR = `${VERSION}/year`;
 const CART = `${VERSION}/cart`;
 const PAYMENTTRANSACTIONS = `${VERSION}/paymentTransactions`;
 const USERS = `${VERSION}/users`;
+const TAB = `${VERSION}/tab`;
+const SUBTAB = `${VERSION}/subtab`;
+const ASSESSMENT = `${VERSION}/assessment`;
+const QUESTION = `${VERSION}/question`;
 
 module.exports = {
   AUTH,
@@ -16,5 +20,9 @@ module.exports = {
   YEAR,
   CART,
   PAYMENTTRANSACTIONS,
-  USERS
+  USERS,
+  TAB,
+  SUBTAB,
+  ASSESSMENT,
+  QUESTION,
 };

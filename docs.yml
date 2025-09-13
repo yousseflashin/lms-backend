@@ -1,15 +1,22 @@
 openapi: 3.0.0
 info:
   title: LMS Chemistry API
-  version: 2.0.0
+  version: 2.1.0
   description: |
     Comprehensive API for LMS Chemistry platform including:
     - Authentication & User Management
     - Course & Chapter Management
-    - Lecture Management with File Upload
+    - Lecture Management with File Upload (TUS protocol)
     - Cart & Order Management
     - Payment Processing
     - Educational Year Management
+    - Assessments & Quizzes
+  contact:
+    name: LMS Chemistry Support
+    email: support@lms-chemistry.com
+  license:
+    name: Proprietary
+    url: https://lms-chemistry.com/terms
 
 servers:
   - url: http://127.0.0.1:3001
@@ -25,6 +32,7 @@ paths:
   /api/auth/register:
     post:
       summary: Register a new user
+      description: Registers a new user with the provided details. Username is auto-generated in the format firstName+lastName+gradeLevel+year.
       tags: [Authentication]
       security: []
       requestBody:
@@ -33,42 +41,57 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              properties:
-                email:
-                  type: string
-                  format: email
-                  example: student@example.com
-                firstName:
-                  type: string
-                  example: John
-                lastName:
-                  type: string
-                  example: Doe
-                studentPhone:
-                  type: string
-                  example: "+201234567890"
-                parentPhone:
-                  type: string
-                  example: "+201098765432"
-                gender:
-                  type: string
-                  example: "male"
-                gradelevel:
-                  type: string
-                  example: "3 sacondry"
-                password:
-                  type: string
-                  format: password
-                  example: "SecurePassword123!"
-                avatar:
-                  type: string
-                  format: binary
-                  description: Optional profile picture
               required:
                 - firstName
                 - lastName
                 - studentPhone
                 - password
+                - yearId
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: student@example.com
+                  description: User's email address (optional)
+                firstName:
+                  type: string
+                  example: John
+                  description: User's first name
+                  minLength: 2
+                lastName:
+                  type: string
+                  example: Doe
+                  description: User's last name
+                  minLength: 2
+                studentPhone:
+                  type: string
+                  example: "01012345678"
+                  description: Egyptian mobile number starting with 010/011/012/015 followed by 8 digits
+                  pattern: '^0(10|11|12|15)\d{8}$'
+                parentPhone:
+                  type: string
+                  example: "01198765432"
+                  description: Parent/guardian's phone number (optional), same format as studentPhone
+                  pattern: '^0(10|11|12|15)\d{8}$'
+                gender:
+                  type: string
+                  enum: [male, female, other]
+                  example: "male"
+                  description: User's gender (optional)
+                yearId:
+                  type: string
+                  example: "year-id-123"
+                  description: User's current grade level
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  example: "SecurePassword123!"
+                  description: Password (will be hashed before storage)
+                avatar:
+                  type: string
+                  format: binary
+                  description: Optional profile picture (JPG, PNG up to 5MB)
       responses:
         "201":
           description: User registered successfully
@@ -90,7 +113,8 @@ paths:
 
   /api/auth/login:
     post:
-      summary: Login user
+      summary: Authenticate user
+      description: Authenticates a user using their username or student phone number and password.
       tags: [Authentication]
       security: []
       requestBody:
@@ -99,17 +123,19 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - identifier
+                - password
               properties:
                 identifier:
                   type: string
-                  format: identifier
+                  example: "john_doe2023"
+                  description: Username or student phone number
                 password:
                   type: string
                   format: password
                   example: "SecurePassword123!"
-              required:
-                - identifier
-                - password
+                  description: User's password
       responses:
         "200":
           description: Login successful
@@ -165,17 +191,42 @@ paths:
             enum: [ADMIN, MENTOR, STUDENT]
           description: Filter by user role
         - in: query
-          name: limit
+          name: isActive
           schema:
-            type: integer
-            default: 10
-          description: Number of users to return
+            type: boolean
+          description: Filter by active status
         - in: query
-          name: page
+          name: email
           schema:
-            type: integer
-            default: 1
-          description: Page number
+            type: string
+          description: Search by email (contains, case-insensitive)
+        - in: query
+          name: firstName
+          schema:
+            type: string
+          description: Search by first name (contains, case-insensitive)
+        - in: query
+          name: lastName
+          schema:
+            type: string
+          description: Search by last name (contains, case-insensitive)
+        - in: query
+          name: phone
+          schema:
+            type: string
+          description: Search in studentPhone or parentPhone
+        - in: query
+          name: createdFrom
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt >= createdFrom
+        - in: query
+          name: createdTo
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt <= createdTo
       responses:
         "200":
           description: Users retrieved successfully
@@ -185,9 +236,12 @@ paths:
                 $ref: "#/components/schemas/SuccessResponse"
                 properties:
                   data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/User"
+                    type: object
+                    properties:
+                      users:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -216,18 +270,26 @@ paths:
                   description: Last name
                 studentPhone:
                   type: string
-                  example: "+201234567890"
-                  description: Student phone number
+                  example: "01012345678"
+                  description: Student phone number (010/011/012/015 + 8 digits)
+                  pattern: '^0(10|11|12|15)\d{8}$'
                 parentPhone:
                   type: string
-                  example: "+201098765432"
-                  description: Parent phone number
+                  example: "01198765432"
+                  description: Parent phone number (optional, same format as studentPhone)
+                  pattern: '^0(10|11|12|15)\d{8}$'
                 gender:
                   type: string
                   example: "gender"
-                gradeLevel:
+                Year_id:
                   type: string
-                  example: "3 sacondry"
+                  example: "year-id-123"
+                  description: Update user's educational year (also updates gradeLevel)
+                newPassword:
+                  type: string
+                  format: password
+                  example: "SecurePassword123!"
+                  description: New password (will be hashed before storage)
                 image:
                   type: string
                   format: binary
@@ -305,16 +367,19 @@ paths:
             schema:
               type: object
               properties:
+                courseId:
+                  type: string
+                  example: "course-id-123"
+                  description: The course to which this year belongs
                 title:
                   type: string
                   example: "Third Secondary"
-                order:
+                grade:
                   type: integer
-                  example: 3
-                  description: Order for sorting
+                  example: 12
               required:
+                - courseId
                 - title
-                - order
       responses:
         "201":
           description: Educational year created successfully
@@ -334,52 +399,140 @@ paths:
 
   /api/year/ed-years:
     get:
+      security:
+        - BearerAuth: []
       summary: Get all educational years
+      description: |
+        Retrieves a paginated list of educational years with filtering and sorting options.
+        
+        ### Features:
+        - Filter by status, title, or date range
+        - Pagination support
+        - Sorting options
+        - Includes count of associated courses
+        
+        ### Default Sorting:
+        - Active years first, then by start date (newest first)
+        
       tags: [Educational Years]
       parameters:
         - in: query
           name: id
           schema:
             type: string
-          description: Filter by year ID
+          description: Filter by educational year ID
+        - in: query
+          name: courseId
+          schema:
+            type: string
+          description: Filter by parent course ID
         - in: query
           name: title
           schema:
             type: string
-          description: Filter by title
+          description: Filter by title (case-insensitive partial match)
+        - in: query
+          name: created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter by creation date (>=)
+        - in: query
+          name: created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter by creation date (<=)
         - in: query
           name: limit
           schema:
             type: integer
             default: 10
-          description: Number of years to return
+          description: Items per page
         - in: query
           name: page
           schema:
             type: integer
             default: 1
           description: Page number
+        - in: query
+          name: sort_by
+          schema:
+            type: string
+            enum: [title, grade, createdAt, updatedAt]
+            default: grade
+          description: Field to sort by
+        - in: query
+          name: sort_order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+          description: Sort order
       responses:
         "200":
           description: Educational years retrieved successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/EducationalYear"
-        "404":
-          $ref: "#/components/responses/NotFound"
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/EducationalYear"
+                      pagination:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            description: Total number of items
+                            example: 5
+                          page:
+                            type: integer
+                            description: Current page number
+                            example: 1
+                          limit:
+                            type: integer
+                            description: Number of items per page
+                            example: 20
+                          totalPages:
+                            type: integer
+                            description: Total number of pages
+                            example: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
-  /api/year/update-ed-year:
+  /api/year/update-ed-year/{id}:
     patch:
       security:
         - BearerAuth: []
       summary: Update educational year (Admin only)
+      description: |
+        Updates an existing educational year with the provided details.
+        
+        ### Updateable Fields:
+        - `title`: Name of the educational year
+        - `grade`: Grade value associated with the year
+        - `courseId`: Relink the year to a different course
+        
+        ### Notes:
+        - Only administrators can update educational years
+        - Cannot update if there are active courses in the year
+        - Status changes may affect associated courses
+        
       tags: [Educational Years]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Educational year ID
       requestBody:
         required: true
         content:
@@ -387,27 +540,27 @@ paths:
             schema:
               type: object
               properties:
-                id:
-                  type: string
-                  example: "year-id-123"
                 title:
                   type: string
-                  example: "Updated Third Secondary"
-                order:
+                  example: "Updated Year Title"
+                grade:
                   type: integer
                   example: 3
-              required:
-                - id
+                courseId:
+                  type: string
+                  example: "course-id-123"
       responses:
         "200":
           description: Educational year updated successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/EducationalYear"
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/EducationalYear"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -415,35 +568,84 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: Educational year not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Educational year not found"
+        "409":
+          description: Conflict with existing data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Cannot update year with active courses"
 
-  /api/year/delete-ed-year:
+
+  /api/year/delete-ed-year/{id}:
     delete:
       security:
         - BearerAuth: []
       summary: Delete educational year (Admin only)
+      description: |
+        Permanently deletes an educational year and all its associated data.
+        
+        ### Important Notes:
+        - This action is irreversible
+        - Can only delete years with no associated courses
+        - All related data will be permanently removed
+        
       tags: [Educational Years]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id:
-                  type: string
-                  example: "year-id-123"
-              required:
-                - id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Educational year ID to delete
       responses:
         "204":
           description: Educational year deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Educational year deleted successfully"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Cannot delete year with associated courses"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: Educational year not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Educational year not found"
+
 
   # ===== COURSES ENDPOINTS =====
   /api/course/create-ed-course:
@@ -459,22 +661,14 @@ paths:
             schema:
               type: object
               properties:
-                yearId:
-                  type: string
-                  example: "year-id-123"
                 title:
                   type: string
                   example: "Organic Chemistry"
                 description:
                   type: string
                   example: "Introduction to organic chemistry concepts"
-                mentorId:
-                  type: string
-                  example: "mentor-id-123"
               required:
-                - yearId
                 - title
-                - description
       responses:
         "201":
           description: Course created successfully
@@ -516,40 +710,86 @@ paths:
           name: title
           schema:
             type: string
-          description: Filter by title
+          description: Filter by title (contains, case-insensitive)
+        - in: query
+          name: created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt >= created_from
+        - in: query
+          name: created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt <= created_to
         - in: query
           name: limit
           schema:
             type: integer
             default: 10
-          description: Number of courses to return
+          description: Number of courses to return per page
         - in: query
           name: page
           schema:
             type: integer
             default: 1
           description: Page number
+        - in: query
+          name: sort_by
+          schema:
+            type: string
+            enum: [title, createdAt, updatedAt]
+            default: createdAt
+          description: Field to sort by
+        - in: query
+          name: sort_order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort order
       responses:
         "200":
           description: Courses retrieved successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Course"
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Course"
+                      pagination:
+                        type: object
+                        properties:
+                          currentPage:
+                            type: integer
+                          totalPages:
+                            type: integer
+                          totalItems:
+                            type: integer
+                          pageSize:
+                            type: integer
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/course/update-ed-course:
+  /api/course/update-ed-course/{id}:
     patch:
       security:
         - BearerAuth: []
       summary: Update course (Admin only)
       tags: [Courses]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Course ID
       requestBody:
         required: true
         content:
@@ -557,23 +797,12 @@ paths:
             schema:
               type: object
               properties:
-                id:
-                  type: string
-                  example: "course-id-123"
-                yearId:
-                  type: string
-                  example: "year-id-123"
                 title:
                   type: string
                   example: "Updated Organic Chemistry"
                 description:
                   type: string
                   example: "Updated introduction to organic chemistry"
-                mentorId:
-                  type: string
-                  example: "mentor-id-123"
-              required:
-                - id
       responses:
         "200":
           description: Course updated successfully
@@ -593,24 +822,19 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/course/delete-ed-course:
+  /api/course/delete-ed-course/{id}:
     delete:
       security:
         - BearerAuth: []
       summary: Delete course (Admin only)
       tags: [Courses]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id:
-                  type: string
-                  example: "course-id-123"
-              required:
-                - id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Course ID to delete
       responses:
         "204":
           description: Course deleted successfully
@@ -635,9 +859,9 @@ paths:
             schema:
               type: object
               properties:
-                courseId:
+                yearId:
                   type: string
-                  example: "course-id-123"
+                  example: "year-id-123"
                 title:
                   type: string
                   example: "Introduction to Alkanes"
@@ -646,7 +870,7 @@ paths:
                   example: 1
                   description: Order for sorting
               required:
-                - courseId
+                - yearId
                 - title
                 - order
       responses:
@@ -674,17 +898,17 @@ paths:
         - in: query
           name: id
           schema:
-            type: string
-          description: Filter by chapter ID
+            type: integer
+          description: Filter by chapter ID (numeric)
         - in: query
           name: courseId
           schema:
-            type: string
-          description: Filter by course ID
+            type: integer
+          description: Filter by course ID (numeric)
         - in: query
           name: yearId
           schema:
-            type: string
+            type: integer
           description: Filter by year ID (filters chapters belonging to courses in a specific year)
         - in: query
           name: title
@@ -695,13 +919,13 @@ paths:
           name: created_from
           schema:
             type: string
-            format: date
+            format: date-time
           description: Filter by creation date (from)
         - in: query
           name: created_to
           schema:
             type: string
-            format: date
+            format: date-time
           description: Filter by creation date (to)
         - in: query
           name: sort_by
@@ -760,12 +984,19 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
-  /api/chapter/update-ed-chapter:
+  /api/chapter/update-ed-chapter/{id}:
     patch:
       security:
         - BearerAuth: []
       summary: Update chapter (Admin only)
       tags: [Chapters]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Chapter ID
       requestBody:
         required: true
         content:
@@ -773,9 +1004,6 @@ paths:
             schema:
               type: object
               properties:
-                id:
-                  type: string
-                  example: "chapter-id-123"
                 courseId:
                   type: string
                   example: "course-id-123"
@@ -785,8 +1013,6 @@ paths:
                 order:
                   type: integer
                   example: 2
-              required:
-                - id
       responses:
         "200":
           description: Chapter updated successfully
@@ -806,24 +1032,19 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/chapter/delete-ed-chapter:
+  /api/chapter/delete-ed-chapter/{id}:
     delete:
       security:
         - BearerAuth: []
       summary: Delete chapter (Admin only)
       tags: [Chapters]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id:
-                  type: string
-                  example: "chapter-id-123"
-              required:
-                - id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Chapter ID to delete
       responses:
         "204":
           description: Chapter deleted successfully
@@ -837,191 +1058,190 @@ paths:
   # ===== LECTURES ENDPOINTS =====
   /api/lecture/create:
     post:
+      summary: Create a new lecture (Admin only)
+      description: |
+        Creates a new lecture with the provided details including chapter association, title, 
+        description, pricing, and an optional cover photo. The lecture will be created with 
+        default values for other fields which can be updated later.
+        
+        ### Required Fields:
+        - `chapter_id`: The ID of the parent chapter
+        - `title`: The title of the lecture
+        - `price_cents`: The price in the smallest currency unit (e.g., cents)
+        
+        ### Optional Fields:
+        - `description`: Detailed description of the lecture
+        - `cover_photo`: An image file to be used as the lecture's cover photo
+        
+        ### Notes:
+        - Only administrators can create lectures
+        - The cover photo will be uploaded to the server and the path will be stored
+        - The lecture will be created with default values for other fields
+        
+        ### Default Values:
+        - `duration_seconds`: 0 (can be updated later)
+        - `purchasable`: true
+        - `is_free`: false
+        - `order_index`: Next available index in the chapter
+        - `status`: 'draft'
+        
+      tags: [Lectures]
       security:
         - BearerAuth: []
-      summary: Create lecture (Admin only)
-      tags: [Lectures]
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
-              properties:
-                chapterId:
-                  type: string
-                  example: "chapter-id-123"
-                title:
-                  type: string
-                  example: "Introduction to Organic Chemistry"
-                description:
-                  type: string
-                  example: "Basic concepts and principles"
-                priceCents:
-                  type: integer
-                  example: 5000
-                  description: Price in cents
-                purchasable:
-                  type: boolean
-                  example: true
-                  description: Whether lecture can be purchased
               required:
                 - chapterId
                 - title
+                - priceCents
+              properties:
+                chapterId:
+                  type: string
+                  format: uuid
+                  description: ID of the chapter this lecture belongs to
+                  example: "123e4567-e89b-12d3-a456-426614174000"
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 255
+                  description: Title of the lecture (3-255 characters)
+                  example: "Introduction to Organic Chemistry"
+                description:
+                  type: string
+                  description: Detailed description of the lecture (optional, supports markdown)
+                  example: "This lecture covers the basics of organic chemistry including hydrocarbons and functional groups."
+                priceCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000000
+                  description: Price of the lecture in cents (e.g., 999 = $9.99)
+                  example: 999
+                cover_photo:
+                  type: string
+                  format: binary
+                  description: Cover photo for the lecture (optional, max 5MB, JPG/PNG)
       responses:
         "201":
           description: Lecture created successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Lecture"
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Lecture"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Parent chapter not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Chapter not found"
+        "413":
+          description: Payload too large (file size exceeds limit)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "File too large. Maximum size is 5MB"
+        "415":
+          description: Unsupported media type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Unsupported file type. Only JPG and PNG are allowed"
+      
 
-  /api/lecture/:
+  # ===== LECTURES ENDPOINT =====
+  /api/lecture:
     get:
       summary: Get all lectures
+      description: |
+        Retrieves a paginated list of lectures with filtering and sorting options.
+        
+        ### Filtering Options:
+        - Filter by lecture ID, title, or description
+        - Filter by chapter ID or course ID
+        - Filter by creation or update date ranges
+        
+        ### Pagination & Sorting:
+        - Control page size and page number for pagination
+        - Sort by any field with ascending or descending order
       tags: [Lectures]
+      security:
+        - BearerAuth: []
       parameters:
-        # Lecture filters
         - in: query
-          name: id
+          name: lecture_id
           schema:
             type: string
-          description: Filter by lecture ID
+            format: uuid
+          description: Filter by specific lecture ID
         - in: query
           name: chapterId
           schema:
             type: string
+            format: uuid
           description: Filter by chapter ID
         - in: query
           name: title
           schema:
             type: string
-          description: Filter by lecture title (case-insensitive)
-        - in: query
-          name: purchasable
-          schema:
-            type: boolean
-          description: Filter by purchasable status
-        - in: query
-          name: min_price
-          schema:
-            type: integer
-          description: Filter lectures with price >= min_price
-        - in: query
-          name: max_price
-          schema:
-            type: integer
-          description: Filter lectures with price <= max_price
-        - in: query
-          name: created_from
-          schema:
-            type: string
-            format: date-time
-          description: Filter lectures created after this date
-        - in: query
-          name: created_to
-          schema:
-            type: string
-            format: date-time
-          description: Filter lectures created before this date
-
-        # Enrollment filters
-        - in: query
-          name: enrollmentId
-          schema:
-            type: string
-          description: Filter by enrollment ID
-        - in: query
-          name: enrollmentUserId
-          schema:
-            type: string
-          description: Filter by user ID of the enrollment
-        - in: query
-          name: enrollmentStatus
-          schema:
-            type: string
-            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
-          description: Filter by enrollment status
-        - in: query
-          name: enrollmentOrderItemId
-          schema:
-            type: string
-          description: Filter by order item ID of the enrollment
-        - in: query
-          name: enrollmentGrantedFrom
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments granted after this date
-        - in: query
-          name: enrollmentGrantedTo
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments granted before this date
-        - in: query
-          name: enrollmentExpiresFrom
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments expiring after this date
-        - in: query
-          name: enrollmentExpiresTo
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments expiring before this date
-        - in: query
-          name: enrollmentCreatedFrom
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments created after this date
-        - in: query
-          name: enrollmentCreatedTo
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments created before this date
-
-        # Pagination & Sorting
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            default: 10
-          description: Number of lectures to return
+          description: Filter by lecture title (case-insensitive contains)
         - in: query
           name: page
           schema:
             type: integer
+            minimum: 1
             default: 1
-          description: Page number
+          description: Page number for pagination
         - in: query
-          name: sort_by
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          description: Number of items per page
+        - in: query
+          name: sortBy
           schema:
             type: string
-            enum: [title, priceCents, durationSec, createdAt, updatedAt]
-          description: Field to sort lectures by
+            enum: [createdAt, updatedAt, title, priceCents]
+            default: createdAt
+          description: Field to sort by
         - in: query
-          name: sort_order
+          name: sortOrder
           schema:
             type: string
             enum: [asc, desc]
-          description: Sort order
-
+            default: desc
+          description: Sort order (asc/desc)
       responses:
         "200":
-          description: Lectures retrieved successfully
+          description: List of lectures retrieved successfully
           content:
             application/json:
               schema:
@@ -1030,200 +1250,282 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/LectureWithEnrollments"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /api/lecture/{id}:
-    patch:
-      security:
-        - BearerAuth: []
-      summary: Update lecture (Admin only)
-      tags: [Lectures]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Lecture ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                  example: "Updated Introduction to Organic Chemistry"
-                description:
-                  type: string
-                  example: "Updated basic concepts and principles"
-                priceCents:
-                  type: integer
-                  example: 6000
-                purchasable:
-                  type: boolean
-                  example: true
-      responses:
-        "200":
-          description: Lecture updated successfully
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Lecture"
+                      $ref: "#/components/schemas/Lecture"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
 
-    delete:
-      summary: Delete lecture (Admin only)
-      tags: [Lectures]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-          description: Lecture ID
-      responses:
-        "204":
-          description: Lecture deleted successfully
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
+
+  # ===== LECTURE ENROLLMENT ENDPOINTS =====
   /api/lecture/list-enrollments:
     get:
+      summary: List lecture enrollments
+      description: |
+        Retrieves a paginated list of lecture enrollments with advanced filtering and sorting options.
+        
+        ### Filtering Options:
+        - **Enrollment ID**: Filter by specific enrollment ID
+        - **User ID**: Filter enrollments for a specific user
+        - **Lecture ID**: Filter enrollments for a specific lecture
+        - **Status**: Filter by enrollment status (PENDING, ACTIVE, EXPIRED, CANCELLED)
+        - **Date Ranges**: Filter by creation, grant, or expiration dates
+        
+        ### Pagination & Sorting:
+        - Control page size (1-100 items per page)
+        - Navigate through pages of results
+        - Sort by any field in ascending or descending order
+        
+        ### Authentication:
+        - Requires authentication
+        - Admins can view all enrollments
+        - Regular users can only view their own enrollments
+      tags: [Lecture Enrollments]
       security:
         - BearerAuth: []
-      summary: List or check enrollments
-      description: >
-        - List enrollments with filters, pagination, and sorting.  
-        - If both `userId` and `lectureId` are provided, it will check and return a single enrollment.
-      tags: [Lectures]
       parameters:
-        - in: query
-          name: id
-          schema:
-            type: string
-          description: Filter by enrollment ID
-        - in: query
-          name: lectureId
-          schema:
-            type: string
-          description: Filter by lecture ID or check enrollment with userId
-        - in: query
-          name: status
-          schema:
-            type: string
-            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
-          description: Filter by enrollment status
-        - in: query
-          name: created_from
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments created after this date
-        - in: query
-          name: created_to
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments created before this date
-        - in: query
-          name: granted_from
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments granted after this date
-        - in: query
-          name: granted_to
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments granted before this date
-        - in: query
-          name: expires_from
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments expiring after this date
-        - in: query
-          name: expires_to
-          schema:
-            type: string
-            format: date-time
-          description: Filter enrollments expiring before this date
+        # Pagination parameters
         - in: query
           name: limit
           schema:
             type: integer
+            minimum: 1
+            maximum: 100
             default: 10
-          description: Number of results per page
+          description: Number of enrollments to return per page
+          example: 10
         - in: query
           name: page
           schema:
             type: integer
+            minimum: 1
             default: 1
           description: Page number for pagination
+          example: 1
+          
+        # Sorting parameters
         - in: query
           name: sort_by
           schema:
             type: string
-            enum: [createdAt, grantedAt, expiresAt, status]
+            enum: [createdAt, updatedAt, grantedAt, expiresAt, status]
             default: createdAt
           description: Field to sort results by
+          example: createdAt
         - in: query
           name: sort_order
           schema:
             type: string
             enum: [asc, desc]
             default: desc
-          description: Sorting order
+          description: Sort order (ascending or descending)
+          example: desc
+          
+        # Filter parameters
+        - in: query
+          name: enrollment_id
+          schema:
+            type: string
+            format: uuid
+          description: Filter by specific enrollment ID
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        - in: query
+          name: user_id
+          schema:
+            type: string
+            format: uuid
+          description: Filter by user ID (admin only)
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        - in: query
+          name: lecture_id
+          schema:
+            type: string
+            format: uuid
+          description: Filter by lecture ID
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
+          description: Filter by enrollment status
+          example: "ACTIVE"
+        - in: query
+          name: created_after
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created after this date (ISO 8601 format)
+          example: "2023-01-01T00:00:00Z"
+        - in: query
+          name: created_before
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments created before this date (ISO 8601 format)
+          example: "2023-12-31T23:59:59Z"
+        - in: query
+          name: expires_before
+          schema:
+            type: string
+            format: date-time
+          description: Filter enrollments expiring before this date (ISO 8601 format)
+          example: "2023-12-31T23:59:59Z"
+
       responses:
         "200":
-          description: Enrollments retrieved successfully
+          description: List of lectures retrieved successfully
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Lecture"
+                      pagination:
+                        type: object
+                        properties:
+                          total:
+                            type: integer
+                            description: Total number of lectures matching the filters
+                            example: 42
+                          page:
+                            type: integer
+                            description: Current page number
+                            example: 1
+                          limit:
+                            type: integer
+                            description: Number of items per page
+                            example: 10
+                          totalPages:
+                            type: integer
+                            description: Total number of pages
+                            example: 5
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ===== ASSESSMENTS ENDPOINTS =====
+  /api/assessment/create:
+    post:
+      summary: Create a new assessment (Admin only)
+      description: Creates a new assessment with the provided details
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - description
+                - tabId
+                - questions
+              properties:
+                title:
+                  type: string
+                  description: Title of the assessment
+                description:
+                  type: string
+                  description: Detailed description of the assessment
+                tabId:
+                  type: string
+                  description: ID of the parent tab
+                subtabId:
+                  type: string
+                  description: ID of the parent subtab (if any)
+                questions:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AssessmentQuestion'
+                  description: List of questions for the assessment
+                passingScore:
+                  type: number
+                  description: Minimum score required to pass the assessment
+                timeLimit:
+                  type: integer
+                  description: Time limit in minutes (0 for no limit)
+                isActive:
+                  type: boolean
+                  description: Whether the assessment is active
+      responses:
+        "201":
+          description: Assessment created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
                 properties:
                   data:
-                    oneOf:
-                      - $ref: "#/components/schemas/Enrollment"
-                      - type: object
-                        properties:
-                          data:
-                            type: array
-                            items:
-                              $ref: "#/components/schemas/Enrollment"
-                          pagination:
-                            type: object
-                            properties:
-                              currentPage:
-                                type: integer
-                                example: 1
-                              totalPages:
-                                type: integer
-                                example: 3
-                              totalItems:
-                                type: integer
-                                example: 25
-                              pageSize:
-                                type: integer
-                                example: 10
+                    $ref: '#/components/schemas/Assessment'
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/assessment/update:
+    patch:
+      summary: Update an assessment (Admin only)
+      description: Updates an existing assessment with the provided fields
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: string
+                  description: ID of the assessment to update
+                title:
+                  type: string
+                  description: Updated title of the assessment
+                description:
+                  type: string
+                  description: Updated description of the assessment
+                questions:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/AssessmentQuestion'
+                  description: Updated list of questions
+                passingScore:
+                  type: number
+                  description: Updated passing score
+                timeLimit:
+                  type: integer
+                  description: Updated time limit in minutes
+                isActive:
+                  type: boolean
+                  description: Whether the assessment is active
+      responses:
+        "200":
+          description: Assessment updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Assessment'
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1233,11 +1535,405 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/assessment/delete:
+    delete:
+      summary: Delete an assessment (Admin only)
+      description: Permanently deletes an assessment
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: string
+                  description: ID of the assessment to delete
+      responses:
+        "200":
+          description: Assessment deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assessment:
+    get:
+      summary: Get assessments by tab or subtab
+      description: Retrieves assessments filtered by tabId or subtabId
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: tabId
+          schema:
+            type: string
+          description: ID of the tab to filter assessments
+        - in: query
+          name: subtabId
+          schema:
+            type: string
+          description: ID of the subtab to filter assessments
+      responses:
+        "200":
+          description: List of assessments retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Assessment'
+  
+  /api/assessment/submit-answer:
+    post:
+      summary: Submit an answer to an assessment
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assessmentId
+                - answer
+              properties:
+                assessmentId:
+                  type: string
+                  description: ID of the assessment
+                answer:
+                  type: string
+                  description: The answer provided by the user
+      responses:
+        "200":
+          description: Answer submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  
+  /api/assessment/complete:
+    post:
+      summary: Mark an assessment as complete
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assessmentId
+              properties:
+                assessmentId:
+                  type: string
+                  description: ID of the assessment to mark as complete
+      responses:
+        "200":
+          description: Assessment marked as complete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  
+  /api/assessment/answers:
+    get:
+      summary: Get answers for an assessment
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: assessmentId
+          schema:
+            type: string
+          required: true
+          description: ID of the assessment to get answers for
+      responses:
+        "200":
+          description: Assessment answers retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AssessmentAnswer'
+
+  # ===== CART ENDPOINTS =====
+  /api/cart:
+    get:
+      summary: Get user's cart
+      description: Retrieves the current user's shopping cart
+      tags: [Cart]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Cart retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Cart'
+
+  /api/cart/add:
+    post:
+      summary: Add item to cart
+      description: Adds a product to the user's cart
+      tags: [Cart]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productType
+                - productId
+              properties:
+                productType:
+                  type: string
+                  enum: [LECTURE, BOOK]
+                  description: Type of the product to add
+                productId:
+                  type: string
+                  description: ID of the product to add
+                quantity:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Quantity to add (defaults to 1)
+      responses:
+        "200":
+          description: Item added to cart successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  
+  /api/cart/remove:
+    delete:
+      summary: Remove item from cart
+      description: Removes an item from the user's cart
+      tags: [Cart]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productType
+                - productId
+              properties:
+                productType:
+                  type: string
+                  enum: [LECTURE, BOOK]
+                  description: Type of the product to remove
+                productId:
+                  type: string
+                  description: ID of the product to remove
+      responses:
+        "200":
+          description: Item removed from cart successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /api/lecture/{id}:
+    patch:
+      security:
+        - BearerAuth: []
+      summary: Update lecture (Admin only)
+      description: |
+        Updates an existing lecture with the provided fields.
+        Only the fields that are provided will be updated.
+        Only accessible by administrators.
+      tags: [Lectures]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID of the lecture to update
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              description: Submit only the fields you want to update
+              properties:
+                chapterId:
+                  type: string
+                  format: uuid
+                  description: Move lecture to a different chapter by specifying the new chapter ID
+                  example: "123e4567-e89b-12d3-a456-426614174000"
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 255
+                  description: Updated lecture title
+                  example: "Advanced Organic Chemistry"
+                description:
+                  type: string
+                  description: Updated lecture description
+                  example: "Advanced topics in organic chemistry"
+                durationSec:
+                  type: integer
+                  minimum: 0
+                  description: Duration of the lecture in seconds
+                  example: 3600
+                priceCents:
+                  type: integer
+                  minimum: 0
+                  description: Updated price in cents
+                  example: 2499
+                purchasable:
+                  type: boolean
+                  description: Whether the lecture can be purchased separately
+                  example: true
+                cover_photo:
+                  type: string
+                  format: binary
+                  description: Optional new cover photo image for the lecture (max 5MB, JPG/PNG)
+            encoding:
+              attachments:
+                contentType: application/json
+      responses:
+        "200":
+          description: Lecture updated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Lecture"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Lecture not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Lecture not found"
+
+    delete:
+      summary: Delete a lecture (Admin only)
+      description: |
+        Permanently deletes a lecture and all its associated data including:
+        - Lecture metadata
+        - Attachments
+        - Video files
+        - User progress tracking
+        
+        ### Important Notes:
+        - This action is irreversible
+        - All student progress for this lecture will be lost
+        - The lecture will be immediately removed from any chapters it belongs to
+        - Associated files will be permanently deleted from storage
+        - Only administrators can perform this action
+        
+        ### Related Data That Will Be Deleted:
+        - Lecture record
+        - All lecture attachments
+        - Video files (if any)
+        - User progress records
+        - Any enrollment records specific to this lecture
+        
+      tags: [Lectures]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID of the lecture to delete
+      responses:
+        "200":
+          description: Lecture deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  message:
+                    type: string
+                    example: "Lecture deleted successfully"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+
   # ===== FILE UPLOAD ENDPOINTS =====
   /api/lecture/files:
     post:
       summary: Upload lecture file (TUS protocol)
+      description: |
+        Handles file uploads using the TUS protocol for resumable uploads.
+        This endpoint is compatible with TUS clients.
       tags: [File Upload]
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -1246,19 +1942,26 @@ paths:
               type: string
               format: binary
       responses:
-        "200":
-          description: File upload initiated successfully
+        '201':
+          description: File upload started successfully
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URL to access the uploaded file
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+
 
   /api/lecture/files/{fileId}:
     get:
       summary: Get lecture file
+      description: Retrieves a specific lecture file by its ID
       tags: [File Upload]
+      security:
+        - BearerAuth: []
       parameters:
         - in: path
           name: fileId
@@ -1277,13 +1980,13 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ===== CART ENDPOINTS =====
-  /api/cart/add:
+  # ===== TABS ENDPOINTS =====
+  /api/tab/create:
     post:
+      summary: Create tab (Admin only)
+      tags: [Tabs]
       security:
         - BearerAuth: []
-      summary: Add product to cart
-      tags: [Cart]
       requestBody:
         required: true
         content:
@@ -1291,107 +1994,330 @@ paths:
             schema:
               type: object
               properties:
-                productType:
-                  type: string
-                  enum: [COURSE, CHAPTER, LECTURE]
-                  example: "LECTURE"
-                  description: Type of product
-                productId:
-                  type: string
-                  example: "lecture-id-123"
-                  description: ID of the product
                 title:
                   type: string
-                  example: "Introduction to Organic Chemistry"
-                  description: Product title
-                priceCents:
-                  type: integer
-                  example: 5000
-                  description: Price in cents
-                quantity:
-                  type: integer
-                  example: 1
-                  description: Quantity to add
-              required:
-                - productType
-                - productId
-                - title
-                - priceCents
+                description:
+                  type: string
+              required: [title]
       responses:
-        "200":
-          description: Product added to cart successfully
+        "201":
+          description: Tab created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
-  /api/cart/remove:
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/tab:
+    get:
+      summary: List tabs
+      tags: [Tabs]
+      responses:
+        "200":
+          description: Tabs list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/tab/{id}:
     delete:
+      summary: Delete tab (Admin only)
+      tags: [Tabs]
       security:
         - BearerAuth: []
-      summary: Remove product from cart
-      tags: [Cart]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tab deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    patch:
+      summary: Update tab (Admin only)
+      tags: [Tabs]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              properties:
-                productType:
-                  type: string
-                  enum: [COURSE, CHAPTER, LECTURE]
-                  example: "LECTURE"
-                  description: Type of product to remove
-                productId:
-                  type: string
-                  example: "lecture-id-123"
-                  description: ID of the product to remove
-              required:
-                - productType
-                - productId
       responses:
         "200":
-          description: Product removed from cart successfully
+          description: Tab updated
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                $ref: '#/components/schemas/SuccessResponse'
 
-  /api/cart/:
-    get:
+  # ===== SUBTABS ENDPOINTS =====
+  /api/subtab/create:
+    post:
+      summary: Create subtab (Admin only)
+      tags: [Subtabs]
       security:
         - BearerAuth: []
-      summary: View cart contents
-      tags: [Cart]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                attachments:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required: [title]
       responses:
-        "200":
-          description: Cart contents retrieved successfully
+        "201":
+          description: Subtab created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Cart"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/subtab:
+    get:
+      summary: List subtabs
+      tags: [Subtabs]
+      responses:
+        "200":
+          description: Subtabs list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/subtab/{id}:
+    delete:
+      summary: Delete subtab (Admin only)
+      tags: [Subtabs]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Subtab deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    patch:
+      summary: Update subtab (Admin only)
+      tags: [Subtabs]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                attachments:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "200":
+          description: Subtab updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  # ===== QUESTIONS ENDPOINTS =====
+  /api/question/create:
+    post:
+      summary: Create question (Admin only)
+      tags: [Questions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                assessmentId:
+                  type: string
+                text:
+                  type: string
+                image:
+                  type: string
+                  format: binary
+              required: [assessmentId, text]
+      responses:
+        "201":
+          description: Question created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/question/{assessmentId}:
+    get:
+      summary: List assessment questions
+      tags: [Questions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: assessmentId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Questions retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /api/question/{id}:
+    patch:
+      summary: Update question (Admin only)
+      tags: [Questions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Question updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    delete:
+      summary: Delete question (Admin only)
+      tags: [Questions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Question deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
 
   # ===== PAYMENT & ORDERS ENDPOINTS =====
+  /api/paymentTransactions/summary:
+    get:
+      summary: Get checkout summary
+      description: Retrieves a summary of the user's cart for checkout
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Checkout summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CheckoutSummary'
+  
+  /api/paymentTransactions/list:
+    get:
+      summary: List all orders (Admin only)
+      description: Retrieves a paginated list of all orders in the system
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Page number for pagination
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+          description: Number of items per page (max 100)
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, paid, cancelled, refunded]
+          description: Filter orders by status
+      responses:
+        "200":
+          description: Orders list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+  
   /api/paymentTransactions/checkout:
     post:
       security:
         - BearerAuth: []
       summary: Complete checkout and create order (Admin only)
-      tags: [Payment & Orders]
+      tags: [Payment Transactions]
       requestBody:
         required: true
         content:
@@ -1401,16 +2327,13 @@ paths:
               properties:
                 fullName:
                   type: string
-                  example: "John Doe"
-                  description: Full name for delivery
+                  description: Full name of the customer
                 phoneNumber:
                   type: string
-                  example: "+201234567890"
-                  description: Phone number for delivery
+                  description: Customer phone number
                 parentPhoneNumber:
                   type: string
-                  example: "+201098765432"
-                  description: Parent's phone number
+                  description: Parent phone number (optional)
                 learningCenter:
                   type: string
                   example: "Downtown Center"
@@ -1447,32 +2370,12 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /api/paymentTransactions/summary:
-    get:
-      security:
-        - BearerAuth: []
-      summary: Get payment transaction summary (Admin only)
-      tags: [Payment & Orders]
-      responses:
-        "200":
-          description: Payment summary retrieved successfully
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/PaymentSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
   /api/paymentTransactions/update-status:
     patch:
       security:
         - BearerAuth: []
       summary: Update order status (Admin only)
-      tags: [Payment & Orders]
+      tags: [Payment Transactions]
       requestBody:
         required: true
         content:
@@ -1539,49 +2442,9 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-  /api/paymentTransactions/list:
-    get:
-      security:
-        - BearerAuth: []
-      summary: List all orders (Admin only)
-      tags: [Payment & Orders]
-      parameters:
-        - in: query
-          name: status
-          schema:
-            type: string
-            enum: [PENDING, APPROVED, REJECTED, CANCELLED]
-          description: Filter by order status
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            default: 10
-          description: Number of orders to return
-        - in: query
-          name: page
-          schema:
-            type: integer
-            default: 1
-          description: Page number
-      responses:
-        "200":
-          description: Orders retrieved successfully
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Order"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/FileTooLarge"
+     
 
 components:
   securitySchemes:
@@ -1589,7 +2452,429 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: JWT token for authentication (works for both regular users and admins)
+  schemas:
+    # ===== CART SCHEMAS =====
+    Cart:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the cart
+        userId:
+          type: string
+          description: ID of the user who owns the cart
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalItems:
+          type: integer
+          description: Total number of items in the cart
+        subtotal:
+          type: number
+          format: float
+          description: Subtotal of all items in the cart
+        createdAt:
+          type: string
+          format: date-time
+          description: When the cart was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the cart was last updated
+    
+    CartItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          description: ID of the product
+        name:
+          type: string
+          description: Name of the product
+        price:
+          type: number
+          format: float
+          description: Price per unit
+        quantity:
+          type: integer
+          minimum: 1
+          description: Quantity of this item in the cart
+        image:
+          type: string
+          description: URL of the product image
+        total:
+          type: number
+          format: float
+          description: Total price for this line item (price * quantity)
+    
+    # ===== ASSESSMENT SCHEMAS =====
+    Assessment:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the assessment
+        title:
+          type: string
+          description: Title of the assessment
+        description:
+          type: string
+          description: Detailed description of the assessment
+        tabId:
+          type: string
+          description: ID of the parent tab
+        subtabId:
+          type: string
+          description: ID of the parent subtab (if any)
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssessmentQuestion'
+        passingScore:
+          type: number
+          description: Minimum score required to pass the assessment
+        timeLimit:
+          type: integer
+          description: Time limit in minutes (0 for no limit)
+        isActive:
+          type: boolean
+          description: Whether the assessment is active
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    
+    AssessmentQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the question
+        question:
+          type: string
+          description: The question text
+        options:
+          type: array
+          items:
+            type: string
+          description: Available answer options
+        correctAnswer:
+          type: integer
+          description: Index of the correct answer in the options array
+        points:
+          type: number
+          description: Points awarded for a correct answer
+    
+    AssessmentAnswer:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the answer
+        assessmentId:
+          type: string
+          description: ID of the assessment
+        userId:
+          type: string
+          description: ID of the user who submitted the answer
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionAnswer'
+        score:
+          type: number
+          description: Total score achieved
+        passed:
+          type: boolean
+          description: Whether the assessment was passed
+        submittedAt:
+          type: string
+          format: date-time
+    
+    QuestionAnswer:
+      type: object
+      properties:
+        questionId:
+          type: string
+          description: ID of the question
+        answer:
+          type: string
+          description: The answer provided by the user
+        isCorrect:
+          type: boolean
+          description: Whether the answer was correct
+        pointsAwarded:
+          type: number
+          description: Points awarded for this answer
+    
+    # ===== CHECKOUT SCHEMAS =====
+    CheckoutSummary:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        subtotal:
+          type: number
+          format: float
+          description: Subtotal before discounts and taxes
+        tax:
+          type: number
+          format: float
+          description: Tax amount
+        discount:
+          type: number
+          format: float
+          description: Discount amount
+        total:
+          type: number
+          format: float
+          description: Total amount to be paid
+        paymentMethods:
+          type: array
+          items:
+            type: string
+          description: Available payment methods
+    
+    # ===== BASE SCHEMAS =====
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          description: A message describing the result of the operation
+    
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: Error message describing what went wrong
+    
+    Pagination:
+      type: object
+      properties:
+        totalItems:
+          type: integer
+          description: Total number of items
+        totalPages:
+          type: integer
+          description: Total number of pages
+        currentPage:
+          type: integer
+          description: Current page number
+        itemsPerPage:
+          type: integer
+          description: Number of items per page
+    
+    # ===== COMMON RESPONSES =====
+    responses:
+      BadRequest:
+        description: Bad request - The request was invalid or cannot be served
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "Invalid input data"
+      
+      Unauthorized:
+        description: Unauthorized - Authentication is required and has failed or has not been provided
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "Authentication required"
+      
+      Forbidden:
+        description: Forbidden - The request was valid but the server is refusing action
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "Insufficient permissions"
+      
+      NotFound:
+        description: Not Found - The requested resource could not be found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "Resource not found"
+      
+      FileTooLarge:
+        description: Request Entity Too Large - The file size exceeds the maximum allowed limit
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "File size exceeds the maximum allowed limit of 10MB"
+      
+      InternalServerError:
+        description: Internal Server Error - Something went wrong on the server
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: "An unexpected error occurred"
+    
+    # ===== LECTURE SCHEMAS =====
+    Lecture:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the lecture
+        title:
+          type: string
+          description: Title of the lecture
+        description:
+          type: string
+          description: Detailed description of the lecture
+        chapterId:
+          type: string
+          description: ID of the parent chapter
+        duration:
+          type: integer
+          description: Duration of the lecture in minutes
+        order:
+          type: integer
+          description: Display order of the lecture within the chapter
+        isPublished:
+          type: boolean
+          description: Whether the lecture is published and visible to students
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    
+    LectureEnrollment:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the enrollment
+        userId:
+          type: string
+          description: ID of the enrolled user
+        lectureId:
+          type: string
+          description: ID of the lecture
+        status:
+          type: string
+          enum: [active, completed, expired]
+          description: Status of the enrollment
+        progress:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Progress percentage (0-100)
+        lastAccessedAt:
+          type: string
+          format: date-time
+          description: When the user last accessed the lecture
+        enrolledAt:
+          type: string
+          format: date-time
+          description: When the user enrolled in the lecture
+        completedAt:
+          type: string
+          format: date-time
+          description: When the user completed the lecture
+    
+    # ===== ORDER SCHEMAS =====
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the order
+        userId:
+          type: string
+          description: ID of the user who placed the order
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        subtotal:
+          type: number
+          format: float
+          description: Subtotal before tax and discounts
+        tax:
+          type: number
+          format: float
+          description: Tax amount
+        discount:
+          type: number
+          format: float
+          description: Discount amount
+        total:
+          type: number
+          format: float
+          description: Total amount paid
+        status:
+          type: string
+          enum: [pending, processing, completed, cancelled, refunded]
+          description: Current status of the order
+        paymentMethod:
+          type: string
+          description: Payment method used
+        paymentStatus:
+          type: string
+          enum: [pending, paid, failed, refunded]
+          description: Status of the payment
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    
+    OrderItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          description: ID of the product
+        name:
+          type: string
+          description: Name of the product
+        price:
+          type: number
+          format: float
+          description: Price per unit at the time of purchase
+        quantity:
+          type: integer
+          minimum: 1
+          description: Quantity purchased
+        total:
+          type: number
+          format: float
+          description: Total price for this line item (price * quantity)
+      
 
   responses:
     BadRequest:
@@ -1617,29 +2902,62 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
 
-  schemas:
+    # ===== BASE SCHEMAS =====
     SuccessResponse:
       type: object
       properties:
-        status:
-          type: string
-          example: "OK"
+        success:
+          type: boolean
+          example: true
+          description: Indicates if the request was successful
         message:
           type: string
+          description: Human-readable message about the operation result
           example: "Operation completed successfully"
         data:
           type: object
-          description: Response data (varies by endpoint)
+          description: The response payload (varies by endpoint)
+          nullable: true
+        meta:
+          type: object
+          description: Additional metadata about the response
+          properties:
+            total:
+              type: integer
+              description: Total number of items (for paginated responses)
+              example: 100
+            page:
+              type: integer
+              description: Current page number (for paginated responses)
+              example: 1
+            limit:
+              type: integer
+              description: Number of items per page (for paginated responses)
+              example: 10
 
     ErrorResponse:
       type: object
       properties:
-        status:
+        success:
+          type: boolean
+          example: false
+          description: Indicates if the request was successful
+        error:
           type: string
-          example: "ERROR"
-        message:
+          description: Error message describing what went wrong
+          example: "Invalid input parameters"
+        details:
+          type: object
+          description: Additional error details (if available)
+          example: {"field": "email", "issue": "already exists"}
+        code:
           type: string
-          example: "Something went wrong"
+          description: Error code for programmatic handling
+          example: "VALIDATION_ERROR"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the error occurred
         errors:
           type: array
           items:
@@ -1777,31 +3095,160 @@ components:
           items:
             $ref: "#/components/schemas/Lecture"
 
-    Lecture:
+    LectureEnrollment:
       type: object
       properties:
-        id:
+        enrollment_id:
           type: string
-          example: "lecture-id-123"
+          format: uuid
+          description: Unique identifier for the enrollment
+        user_id:
+          type: string
+          format: uuid
+          description: ID of the enrolled user
+        lecture_id:
+          type: string
+          format: uuid
+          description: ID of the enrolled lecture
+        enrolled_at:
+          type: string
+          format: date-time
+          description: Timestamp when the user enrolled
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the user completed the lecture
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: User's progress percentage in the lecture
+
+    Lecture:
+      type: object
+      required:
+        - lecture_id
+        - chapterId
+        - title
+        - price_cents
+      properties:
+        lecture_id:
+          type: string
+          format: uuid
+          description: Unique identifier for the lecture
+          example: "123e4567-e89b-12d3-a456-426614174000"
         chapterId:
           type: string
-          example: "chapter-id-123"
+          format: uuid
+          description: ID of the parent chapter
+          example: "123e4567-e89b-12d3-a456-426614174001"
         title:
           type: string
+          minLength: 3
+          maxLength: 255
+          description: Title of the lecture
           example: "Introduction to Organic Chemistry"
         description:
           type: string
-          example: "Basic concepts and principles"
-        videoUrl:
+          nullable: true
+          description: Detailed description of the lecture
+          example: "Basic concepts and principles of organic chemistry"
+        cover_photo:
           type: string
-          example: "uploads/lectures/lecture.mp4"
-        videoProcessState:
+          format: uri
+          nullable: true
+          description: URL to the lecture's cover photo
+          example: "https://storage.example.com/lectures/covers/123e4567-e89b-12d3-a456-426614174000.jpg"
+        video_url:
           type: string
-          example: "completed"
-          enum: [pending, processing, completed, failed]
-        durationSec:
+          format: uri
+          nullable: true
+          description: URL to the lecture video
+          example: "https://storage.example.com/lectures/videos/123e4567-e89b-12d3-a456-426614174000.mp4"
+        price_cents:
           type: integer
-          example: 1800
+          minimum: 0
+          description: Price of the lecture in cents
+          example: 1999
+        duration_seconds:
+          type: integer
+          minimum: 0
+          description: Duration of the lecture in seconds
+          example: 3600
+        purchasable:
+          type: boolean
+          description: Whether the lecture can be purchased separately
+          default: true
+          example: true
+        is_published:
+          type: boolean
+          description: Whether the lecture is published and visible to users
+          default: false
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when the lecture was created
+          example: "2023-01-01T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when the lecture was last updated
+          example: "2023-01-02T15:30:00Z"
+        attachments:
+          type: array
+          description: List of lecture attachments
+          items:
+            $ref: "#/components/schemas/LectureAttachment"
+    LectureAttachment:
+      type: object
+      required:
+        - id
+        - lecture_id
+        - type
+        - title
+        - file_url
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the attachment
+          example: "123e4567-e89b-12d3-a456-426614174002"
+        lecture_id:
+          type: string
+          format: uuid
+          description: ID of the lecture this attachment belongs to
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        type:
+          type: string
+          enum: [pdf, video, document, other]
+          description: Type of the attachment
+          example: "pdf"
+        title:
+          type: string
+          description: Title of the attachment
+          example: "Lecture Slides"
+        file_url:
+          type: string
+          format: uri
+          description: URL to the attachment file
+          example: "https://storage.example.com/attachments/123e4567-e89b-12d3-a456-426614174002.pdf"
+        file_size:
+          type: integer
+          minimum: 0
+          description: Size of the file in bytes
+          example: 1024000
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when the attachment was created
+          example: "2023-01-01T12:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when the attachment was last updated
+          example: "2023-01-01T12:00:00Z"
         priceCents:
           type: integer
           example: 5000

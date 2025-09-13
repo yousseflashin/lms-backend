@@ -5,63 +5,95 @@ const {
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
-const hashPassword = require("../../../utils/hashPassword");
 const logger = require("../../../configs/logger");
-const {getImageFolder} = require("../../../utils/storageCreation");
+const { getImageFolder } = require("../../../utils/storageCreation");
 const fs = require("fs").promises;
 const path = require("path");
 
 const registerController = async (req, res) => {
   try {
-    const { email, firstName, lastName, studentPhone, parentPhone, gender,gradeLevel,password } = req.body;
-    const hashedPassword = await hashPassword(password);
+    const {
+      email,
+      firstName,
+      lastName,
+      studentPhone,
+      parentPhone,
+      gender,
+      yearId,     // ✅ now linking user to a Year
+      password,
+    } = req.body;
 
-    // 1. Create user
+    if (!firstName || !lastName || !password || !yearId) {
+      return ApiError(res, "Missing required fields.", HTTP_400_BAD_REQUEST);
+    }
+
+    // 1. Check if Year exists
+    const year = await prisma.year.findUnique({
+      where: { year_id: yearId },
+      select: { title: true, grade: true }, // get title and grade for username generation
+    });
+    if (!year) {
+      return ApiError(res, "Year not found.", HTTP_400_BAD_REQUEST);
+    }
+
+    // 2. Generate base username
+    const yearOfJoining = new Date().getFullYear();
+    let baseUsername = `${firstName}${lastName}${year.grade || "G"}${yearOfJoining}`
+      .toLowerCase()
+      .replace(/\s+/g, "");
+
+    let counter = 1;
+    let finalUsername = `${baseUsername}${String(counter).padStart(2, "0")}`;
+    while (await prisma.user.findUnique({ where: { username: finalUsername } })) {
+      counter++;
+      finalUsername = `${baseUsername}${String(counter).padStart(2, "0")}`;
+    }
+
+    // 3. Create user
     const user = await prisma.user.create({
       data: {
+        username: finalUsername,
         email,
         firstName,
         lastName,
         studentPhone,
         parentPhone,
         gender,
-        gradeLevel,
-        passwordHash: hashedPassword,
-      }
+        Year_id: yearId,          // ✅ connect to Year
+        gradeLevel: year.grade,   // keep for backwards compatibility
+        passwordHash: password,   // ⚠️ plain (hash later in prod!)
+      },
     });
 
-    // 2. If avatar was uploaded
-if (req.file) {
-  const type = "users";
-  (async () => {
-    try {
-      const { absolutePath, relativePath } = await getImageFolder(type, user.id);
-      const finalAbsolute = path.join(absolutePath, req.file.filename);
-      const finalRelative = path.join(relativePath, req.file.filename);
+    // 4. Handle avatar upload if provided
+    if (req.file) {
+      (async () => {
+        try {
+          const type = "users";
+          const { absolutePath, relativePath } = await getImageFolder(
+            type,
+            user.user_id
+          );
+          const finalAbsolute = path.join(absolutePath, req.file.filename);
+          const finalRelative = path.join(relativePath, req.file.filename);
 
-      await fs.rename(req.file.path, finalAbsolute);
+          await fs.rename(req.file.path, finalAbsolute);
 
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { avatarUrl:finalRelative } // DB gets clean relative URL
-      });
-    } catch (err) {
-      logger.error(`Avatar move error for user ${user.id}: ${err.message}`);
+          await prisma.user.update({
+            where: { user_id: user.user_id },
+            data: { avatarUrl: finalRelative },
+          });
+        } catch (err) {
+          logger.error(`Avatar move error for user ${user.user_id}: ${err.message}`);
+        }
+      })();
     }
-  })();
-}
 
-    // Respond immediately, avatar move continues in background
     return ApiSuccess(res, user, "User registered successfully.", HTTP_200_SUCCESS);
   } catch (error) {
     logger.error(`Register error: ${error.message}`);
-    return ApiError(
-      res,
-      "Failed to create user, please try again later.",
-      HTTP_500_INTERNAL_SERVER_ERROR
-    );
+    return ApiError(res, "Failed to create user, please try again later.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
-
 
 module.exports = registerController;

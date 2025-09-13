@@ -29,7 +29,7 @@ const isEnrolled = async (req, res, next) => {
 
     // 2) Lookup lecture by ID
     const lecture = await prisma.lecture.findUnique({
-      where: { id: lectureId },
+      where: { lecture_id: lectureId },
     });
 
     if (!lecture) {
@@ -39,8 +39,8 @@ const isEnrolled = async (req, res, next) => {
     // 3) Enrollment check
     const enrollment = await prisma.enrollment.findFirst({
       where: {
-        userId: req.user.id,
-        lectureId: lecture.id,
+        userId: req.user.user_id,
+        lectureId: lecture.lecture_id,
         status: { in: ["ACTIVE", "APPROVED", "GRANTED"] }, // tweak for your schema
         expiresAt: { gt: new Date() },
       },

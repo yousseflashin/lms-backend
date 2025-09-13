@@ -29,6 +29,8 @@ async function startWorker() {
           courseTitle: payload.courseTitle,
           lectureTitle: payload.lectureTitle,
           lectureId: payload.lectureId,
+          tabTitle: payload.tabTitle,
+          subTabTitle: payload.subTabTitle
         };
 
         // ✅ Transcoding (runs in parallel with other jobs)
@@ -43,6 +45,9 @@ async function startWorker() {
           lecture: payload.lectureTitle,
           yearTitle: payload.yearTitle,
           courseTitle: payload.courseTitle,
+          lectureId: payload.lectureId,
+          tabTitle: payload.tabTitle,
+          subTabTitle: payload.subTabTitle
         });
 
         logger.info(`Published video.processed for ${masterPath}`);

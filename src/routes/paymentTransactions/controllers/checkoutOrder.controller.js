@@ -12,7 +12,7 @@ const { getImageFolder } = require("../../../utils/storageCreation");
 
 const checkoutController = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.user_id; // ✅ correct schema
     const {
       fullName,
       phoneNumber,
@@ -23,7 +23,7 @@ const checkoutController = async (req, res) => {
 
     // Fetch cart items
     const cart = await prisma.cart.findUnique({
-      where: { userId },
+      where: { userId }, // ✅ userId is unique in schema
       include: { items: true },
     });
 
@@ -51,7 +51,11 @@ const checkoutController = async (req, res) => {
         paymentReceiptPath = finalRelative;
       } catch (err) {
         logger.error(`Receipt move error for user ${userId}: ${err.message}`);
-        return ApiError(res, "Failed to save payment receipt.", HTTP_500_INTERNAL_SERVER_ERROR);
+        return ApiError(
+          res,
+          "Failed to save payment receipt.",
+          HTTP_500_INTERNAL_SERVER_ERROR
+        );
       }
     }
 
@@ -80,37 +84,54 @@ const checkoutController = async (req, res) => {
       include: { orderItems: true }, // ✅ fetch back orderItems so we can use them
     });
 
-    // Now create enrollments (for lecture/course products)
-    const enrollmentData = [];
+    // Handle enrollments for LECTURE items
     for (const item of order.orderItems) {
       if (item.productType === "LECTURE") {
         for (let i = 0; i < item.quantity; i++) {
-          enrollmentData.push({
-            userId,
-            lectureId: item.productId, // productId must match lectureId
-            orderItemId: item.id,
-            status: "PENDING",
-          });
+          try {
+            // Use upsert to update status if enrollment exists or create if not
+            await prisma.enrollment.upsert({
+              where: {
+                userId_lectureId: {
+                  userId,
+                  lectureId: item.productId,
+                },
+              },
+              update: {
+                status: "PENDING",
+                orderItemId: item.id, // ✅ link to latest order item
+              },
+              create: {
+                userId,
+                lectureId: item.productId,
+                orderItemId: item.id,
+                status: "PENDING",
+              },
+            });
+          } catch (err) {
+            logger.error(
+              `Enrollment error for user ${userId}, lecture ${item.productId}: ${err.message}`
+            );
+          }
         }
       }
     }
 
-    if (enrollmentData.length > 0) {
-      await prisma.enrollment.createMany({
-        data: enrollmentData,
-        skipDuplicates: true, // won’t throw if user already enrolled
-      });
-    }
-
     // Clear the cart
-    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await prisma.cartItem.deleteMany({
+      where: { cartId: cart.cart_id }, // ✅ correct PK
+    });
 
-    return ApiSuccess(res, { order }, "Checkout completed. Order created.", HTTP_200_SUCCESS);
+    return ApiSuccess(
+      res,
+      { order },
+      "Checkout completed. Order created.",
+      HTTP_200_SUCCESS
+    );
   } catch (error) {
     logger.error(`Checkout error: ${error.message}`);
     return ApiError(res, "Failed to complete checkout.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
-
 
 module.exports = checkoutController;

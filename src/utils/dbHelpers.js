@@ -4,7 +4,7 @@ const logger = require('../configs/logger');
 async function markLectureReady(lectureId, masterUrl, durationSec) {
   try {
     await prisma.lecture.update({
-      where: { id: lectureId },
+      where: { lecture_id: lectureId },
       data: { videoProcessState: 'ready', durationSec: Math.round(durationSec) },
     });
     logger.info(`[DB] Lecture ${lectureId} marked ready.`);
@@ -16,7 +16,7 @@ async function markLectureReady(lectureId, masterUrl, durationSec) {
 async function markLectureDone(lectureId) {
   try {
     await prisma.lecture.update({
-      where: { id: lectureId },
+      where: { lecture_id: lectureId },
       data: { videoProcessState: 'done' },
     });
     logger.info(`[DB] Lecture ${lectureId} marked done.`);

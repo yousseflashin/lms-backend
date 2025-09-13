@@ -24,7 +24,7 @@ const isAuthenticated = async (req, res, next) => {
   const user_id = payload.id;
 
   const user = await prisma.user.findUnique({
-    where: { id: user_id },
+    where: { user_id },
   });
 
   if (!user)

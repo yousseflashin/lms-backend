@@ -1,10 +1,14 @@
+const path = require("path");
+const fs = require("fs/promises");
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_200_SUCCESS,
+  HTTP_404_NOT_FOUND,
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
+const { getImageFolder } = require("../../../utils/storageCreation");
 
 // Helper to check non-empty values
 const isNonEmpty = (value) =>
@@ -12,8 +16,14 @@ const isNonEmpty = (value) =>
 
 const updateLecture = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { title, description, durationSec, priceCents, purchasable, attachments } = req.body;
+    const lecture_id = req.params.id;
+    const { title, description, durationSec, priceCents, purchasable, removeCover } =
+      req.body;
+
+    const lecture = await prisma.lecture.findUnique({ where: { lecture_id } });
+    if (!lecture) {
+      return ApiError(res, "Lecture not found.", HTTP_404_NOT_FOUND);
+    }
 
     // Build update data dynamically
     let updateData = {
@@ -24,31 +34,43 @@ const updateLecture = async (req, res) => {
       ...(typeof purchasable === "boolean" ? { purchasable } : {}), // allow boolean false
     };
 
-    // Handle attachments if provided
-    if (Array.isArray(attachments) && attachments.length > 0) {
-      updateData.attachments = {
-        deleteMany: {}, // remove existing attachments
-        create: attachments.map((att) => ({
-          type: att.type,
-          title: att.title,
-          fileUrl: att.fileUrl,
-          fileSize: att.fileSize,
-          metadata: att.metadata,
-        })),
-      };
-    }
+    // ✅ Handle cover image update/removal
+    if (req.file) {
+      try {
+        const lectureTitleSanitized = (updateData.title || lecture.title).replace(/[^a-z0-9]/gi, "_");
 
-    // If no fields to update, return early
-    if (Object.keys(updateData).length === 0) {
-      const lecture = await prisma.lecture.findUnique({ where: { id }, include: { attachments: true } });
-      return ApiSuccess(res, lecture, "No changes provided.", HTTP_200_SUCCESS);
+        const { absolutePath, relativePath } = await getImageFolder("lectureCover", {
+          lectureTitle: lectureTitleSanitized,
+          lectureId: lecture.lecture_id,
+        });
+
+        const finalAbsolute = path.join(absolutePath, req.file.filename);
+        const finalRelative = path.join(relativePath, req.file.filename);
+
+        await fs.rename(req.file.path, finalAbsolute);
+
+        // Delete old cover if exists
+        if (lecture.coverPhoto) {
+          const oldPath = path.join(process.cwd(), lecture.coverPhoto);
+          fs.unlink(oldPath).catch(() => { });
+        }
+
+        updateData.coverPhoto = finalRelative;
+      } catch (err) {
+        logger.error(`Cover move error for lecture ${lecture.lecture_id}: ${err.message}`);
+      }
+    } else if (removeCover === "true" || removeCover === true) {
+      if (lecture.coverPhoto) {
+        const oldPath = path.join(process.cwd(), lecture.coverPhoto);
+        fs.unlink(oldPath).catch(() => { });
+      }
+      updateData.coverPhoto = null;
     }
 
     // Update lecture
     const updatedLecture = await prisma.lecture.update({
-      where: { id },
+      where: { lecture_id },
       data: updateData,
-      include: { attachments: true },
     });
 
     return ApiSuccess(res, updatedLecture, "Lecture updated successfully.", HTTP_200_SUCCESS);

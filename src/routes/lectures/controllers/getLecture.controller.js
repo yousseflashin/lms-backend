@@ -1,8 +1,6 @@
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_200_SUCCESS,
-  HTTP_400_BAD_REQUEST,
-  HTTP_404_NOT_FOUND,
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
@@ -12,30 +10,30 @@ const listLectures = async (req, res) => {
   try {
     const {
       // Lecture filters
-      id,
-      chapterId,
+      lecture_id,
+      chapter_id,
       title,
-      purchasable,
+      purchasable, // ❌ doesn’t exist in your model, remove if not needed
       min_price,
       max_price,
       created_from,
       created_to,
 
       // Enrollment filters
-      enrollmentId,
-      enrollmentUserId,
-      enrollmentStatus,
-      enrollmentOrderItemId,
-      enrollmentGrantedFrom,
-      enrollmentGrantedTo,
-      enrollmentExpiresFrom,
-      enrollmentExpiresTo,
-      enrollmentCreatedFrom,
-      enrollmentCreatedTo,
+      enrollment_id,
+      enrollment_user_id,
+      enrollment_status,
+      enrollment_order_item_id,
+      enrollment_granted_from,
+      enrollment_granted_to,
+      enrollment_expires_from,
+      enrollment_expires_to,
+      enrollment_created_from,
+      enrollment_created_to,
 
       limit = 10,
       page = 1,
-      sort_by = "createdAt",
+      sort_by = "createdAt",   // ✅ fixed to match Prisma
       sort_order = "desc",
     } = req.query;
 
@@ -44,10 +42,14 @@ const listLectures = async (req, res) => {
 
     // ---- Lecture filters ----
     const lectureFilters = {};
-    if (id) lectureFilters.id = id;
-    if (chapterId) lectureFilters.chapterId = chapterId;
+    if (lecture_id) lectureFilters.lecture_id = lecture_id; // Prisma expects "lecture_id" because model field is "lecture_id"
+    if (chapter_id) lectureFilters.chapterId = chapter_id; // ✅ fixed
     if (title) lectureFilters.title = { contains: title, mode: "insensitive" };
-    if (typeof purchasable !== "undefined") lectureFilters.purchasable = purchasable === "true";
+    if (min_price || max_price) {
+      lectureFilters.priceCents = {};
+      if (min_price) lectureFilters.priceCents.gte = parseInt(min_price);
+      if (max_price) lectureFilters.priceCents.lte = parseInt(max_price);
+    }
     if (created_from || created_to) {
       lectureFilters.createdAt = {};
       if (created_from) lectureFilters.createdAt.gte = new Date(created_from);
@@ -56,79 +58,75 @@ const listLectures = async (req, res) => {
 
     // ---- Enrollment filters ----
     const enrollmentFilters = {};
-    if (enrollmentId) enrollmentFilters.id = enrollmentId;
-    if (enrollmentUserId) enrollmentFilters.userId = enrollmentUserId;
-    if (enrollmentStatus) enrollmentFilters.status = enrollmentStatus;
-    if (enrollmentOrderItemId) enrollmentFilters.orderItemId = enrollmentOrderItemId;
-    if (enrollmentGrantedFrom || enrollmentGrantedTo) {
+    if (enrollment_id) enrollmentFilters.enrollment_id = enrollment_id; // field is "enrollment_id"
+    if (enrollment_user_id) enrollmentFilters.userId = enrollment_user_id; // ✅ fixed
+    if (enrollment_status) enrollmentFilters.status = enrollment_status;
+    if (enrollment_order_item_id) enrollmentFilters.orderItemId = enrollment_order_item_id; // ✅ fixed
+
+    if (enrollment_granted_from || enrollment_granted_to) {
       enrollmentFilters.grantedAt = {};
-      if (enrollmentGrantedFrom) enrollmentFilters.grantedAt.gte = new Date(enrollmentGrantedFrom);
-      if (enrollmentGrantedTo) enrollmentFilters.grantedAt.lte = new Date(enrollmentGrantedTo);
+      if (enrollment_granted_from)
+        enrollmentFilters.grantedAt.gte = new Date(enrollment_granted_from);
+      if (enrollment_granted_to)
+        enrollmentFilters.grantedAt.lte = new Date(enrollment_granted_to);
     }
-    if (enrollmentExpiresFrom || enrollmentExpiresTo) {
+    if (enrollment_expires_from || enrollment_expires_to) {
       enrollmentFilters.expiresAt = {};
-      if (enrollmentExpiresFrom) enrollmentFilters.expiresAt.gte = new Date(enrollmentExpiresFrom);
-      if (enrollmentExpiresTo) enrollmentFilters.expiresAt.lte = new Date(enrollmentExpiresTo);
+      if (enrollment_expires_from)
+        enrollmentFilters.expiresAt.gte = new Date(enrollment_expires_from);
+      if (enrollment_expires_to)
+        enrollmentFilters.expiresAt.lte = new Date(enrollment_expires_to);
     }
-    if (enrollmentCreatedFrom || enrollmentCreatedTo) {
+    if (enrollment_created_from || enrollment_created_to) {
       enrollmentFilters.createdAt = {};
-      if (enrollmentCreatedFrom) enrollmentFilters.createdAt.gte = new Date(enrollmentCreatedFrom);
-      if (enrollmentCreatedTo) enrollmentFilters.createdAt.lte = new Date(enrollmentCreatedTo);
+      if (enrollment_created_from)
+        enrollmentFilters.createdAt.gte = new Date(enrollment_created_from);
+      if (enrollment_created_to)
+        enrollmentFilters.createdAt.lte = new Date(enrollment_created_to);
     }
 
-    // ---- Fetch lectures with enrollments ----
-    let lectures = await prisma.lecture.findMany({
-      where: lectureFilters,
-      include: {
-        attachments: true,
-        enrollments: {
-          where: Object.keys(enrollmentFilters).length ? enrollmentFilters : undefined,
-          include: { user: true, orderItem: true },
+    // ---- Fetch with DB-side filters, sorting, pagination ----
+    const [totalItems, lectures] = await Promise.all([
+      prisma.lecture.count({ where: lectureFilters }),
+      prisma.lecture.findMany({
+        where: lectureFilters,
+        include: {
+          enrollments: {
+            where: Object.keys(enrollmentFilters).length
+              ? enrollmentFilters
+              : undefined,
+            include: { user: true, orderItem: true }, // ✅ fixed relation name
+          },
         },
-      },
-    });
-
-    // ---- Manual price filter ----
-    if (min_price || max_price) {
-      lectures = lectures.filter((lec) => {
-        const price = lec.priceCents || 0;
-        if (min_price && price < parseInt(min_price)) return false;
-        if (max_price && price > parseInt(max_price)) return false;
-        return true;
-      });
-    }
-
-    if (!lectures.length) {
-      return ApiError(res, "No lectures found.", HTTP_404_NOT_FOUND);
-    }
-
-    // ---- Sorting ----
-    const sortableFields = ["title", "priceCents", "durationSec", "createdAt", "updatedAt"];
-    if (sortableFields.includes(sort_by)) {
-      lectures.sort((a, b) =>
-        sort_order.toLowerCase() === "asc"
-          ? a[sort_by] > b[sort_by] ? 1 : -1
-          : a[sort_by] < b[sort_by] ? 1 : -1
-      );
-    }
-
-    // ---- Pagination ----
-    const totalItems = lectures.length;
-    const totalPages = Math.ceil(totalItems / pageSize);
-    const paginated = lectures.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+        orderBy: {
+          [sort_by]: sort_order.toLowerCase(),
+        },
+        skip: (pageNumber - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
 
     return ApiSuccess(
       res,
       {
-        data: paginated,
-        pagination: { currentPage: pageNumber, totalPages, totalItems, pageSize },
+        data: lectures,
+        pagination: {
+          currentPage: pageNumber,
+          totalPages: Math.ceil(totalItems / pageSize),
+          totalItems,
+          pageSize,
+        },
       },
       "Lectures retrieved successfully.",
       HTTP_200_SUCCESS
     );
   } catch (err) {
     logger.error(`List lectures error: ${err.message}`);
-    return ApiError(res, "Failed to fetch lectures.", HTTP_500_INTERNAL_SERVER_ERROR);
+    return ApiError(
+      res,
+      "Failed to fetch lectures.",
+      HTTP_500_INTERNAL_SERVER_ERROR
+    );
   }
 };
 

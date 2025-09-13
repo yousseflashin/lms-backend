@@ -1,144 +1,58 @@
-const path = require('path');
-const fs = require('fs/promises');
-const prisma = require('../../../configs/prismaClient');
-const logger = require('../../../configs/logger');
-const {
-  getVideoRawFolder,
-  sanitizeName,
-  getVideoHlsFolder
-} = require('../../../utils/storageCreation');
-const { generateVideoFilename } = require('../../../utils/fileNamingUtils');
-const { sendVideoJob } = require('../../../service/videoProcessing/kafkaClient');
-const redisClient = require('../../../configs/redis');
+const path = require("path");
+const fs = require("fs/promises");
+const prisma = require("../../../configs/prismaClient");
+const logger = require("../../../configs/logger");
+const { getImageFolder, sanitizeName } = require("../../../utils/storageCreation");
 
 const createLecture = async (req, res) => {
   try {
-    const {
-      chapterId,
-      title,
-      description,
-      durationSec,
-      priceCents,
-      purchasable,
-      attachments,
-    } = req.body;
-
-    const userId = req.user.id;
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
-
-    // ------------------- 1. Fetch latest pending upload for the user -------------------
-    const keys = await redisClient.keys(`pendingUpload:${userId}`);
-    if (!keys || keys.length === 0) {
-      return res.status(400).json({ error: 'No uploaded file found in Redis' });
-    }
-
-    const uploadDataRaw = await redisClient.get(keys[0]);
-    if (!uploadDataRaw) {
-      return res.status(400).json({ error: 'Upload expired in Redis' });
-    }
-
-    const { tempFilePath, originalName } = JSON.parse(uploadDataRaw);
-    const stat = await fs.stat(tempFilePath).catch(() => null);
-    if (!stat) {
-      return res.status(400).json({ error: 'Temp file not found on disk' });
-    }
-
-    // ------------------- 2. Fetch chapter -> course -> year info -------------------
-    const chapterWithCourse = await prisma.chapter.findUnique({
-      where: { id: chapterId },
-      include: {
-        course: { include: { year: true } }
-      }
-    });
-
-    if (!chapterWithCourse) {
-      return res.status(400).json({ error: 'Chapter not found' });
-    }
-
-    const yearTitle = chapterWithCourse.course.year.title;
-    const courseTitle = chapterWithCourse.course.title;
+    const { chapterId, title, description, priceCents } = req.body;
+    console.log(req.body);
     const lectureTitleSanitized = sanitizeName(title);
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Create lecture first (connect to chapter)
+      let lecture = await tx.lecture.create({
+        data: {
+          title,
+          description,
+          priceCents: priceCents ? parseInt(priceCents, 10) : null,
+          chapter: {
+            connect: { chapter_id: chapterId }, // ✅ relation connect
+          },
+        },
+      });
 
-    // ------------------- 3. Create Lecture in DB first (to get lectureId) -------------------
-    const lecture = await prisma.lecture.create({
-      data: {
-        chapterId,
-        title,
-        description,
-        durationSec,
-        priceCents,
-        purchasable,
-        videoProcessState: 'pending',
-        attachments: attachments?.length
-          ? {
-              create: attachments.map(att => ({
-                type: att.type,
-                title: att.title,
-                fileUrl: att.fileUrl,
-                fileSize: att.fileSize,
-                metadata: att.metadata
-              }))
+      // 2. If file exists, move it and update inside same transaction
+      if (req.file) {
+        try {
+          const { absolutePath, relativePath } = await getImageFolder(
+            "lectureCover",
+            {
+              lectureTitle: lectureTitleSanitized,
+              lectureId: lecture.lecture_id.toString(),
             }
-          : undefined
-      },
-      include: { attachments: true }
+          );
+
+          const finalAbsolute = path.join(absolutePath, req.file.filename);
+          const finalRelative = path.join(relativePath, req.file.filename);
+
+          await fs.rename(req.file.path, finalAbsolute);
+
+          lecture = await tx.lecture.update({
+            where: { lecture_id: lecture.lecture_id },
+            data: { coverPhoto: finalRelative },
+          });
+        } catch (err) {
+          logger.error(`Cover photo move error for lecture ${lecture.lecture_id}: ${err.message}`);
+        }
+      }
+
+      return lecture;
     });
 
-    // ------------------- 4. Move video to raw folder -------------------
-    logger.info(`lectureTitle: ${lectureTitleSanitized}, lectureId: ${lecture.id}`);
-
-    const destFolder = await getVideoRawFolder({
-      yearTitle,
-      courseTitle,
-      lectureTitle: lectureTitleSanitized,
-      lectureId: lecture.id
-    });
-
-    const masterURL = await getVideoHlsFolder({
-      yearTitle,
-      courseTitle,
-      lectureTitle: lectureTitleSanitized,
-      lectureId: lecture.id
-    });
-
-    const safeQuality = 'raw'; // always raw
-    const newName = generateVideoFilename(originalName, safeQuality);
-    const destPath = path.join(destFolder.absolutePath, newName);
-
-    await fs.rename(tempFilePath, destPath);
-
-    // ------------------- 5. Update Lecture with videoUrl -------------------
-    const updatedLecture = await prisma.lecture.update({
-      where: { id: lecture.id },
-      data: {
-        videoUrl: path.join(masterURL.relativePath, 'master.m3u8')
-      },
-      include: { attachments: true }
-    });
-
-    // ------------------- 6. Send video processing job to Kafka -------------------
-    await sendVideoJob({
-      type: 'video',
-      path: destPath,
-      yearTitle,
-      courseTitle,
-      lectureTitle: lectureTitleSanitized,
-      lectureId: lecture.id,
-      quality: safeQuality,
-      date: new Date(),
-      filename: newName
-    });
-
-    logger.info(`🚀 Published video.uploaded job for lecture ${lecture.id}`);
-
-    // ------------------- 7. Cleanup Redis -------------------
-    await redisClient.del(keys[0]);
-
-    res.status(201).json(updatedLecture);
+    res.status(201).json(result);
   } catch (err) {
-    logger.error(err);
+    logger.error(`Lecture creation failed: ${err.message}`);
     res.status(400).json({ error: err.message });
   }
 };

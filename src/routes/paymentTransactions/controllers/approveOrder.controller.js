@@ -11,15 +11,15 @@ const logger = require("../../../configs/logger");
 
 const updateOrderStatusController = async (req, res) => {
   try {
-    const { orderId,status, note, transaction } = req.body;
-  
+    const { orderId, status, note, transaction } = req.body;
+
     if (!["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(status)) {
       return ApiError(res, "Invalid status provided.", HTTP_400_BAD_REQUEST);
     }
-    
-    const approverId = req.user.id;
+
+    const approverId = req.user.user_id;
     const order = await prisma.order.findUnique({
-      where: { id: orderId },
+      where: { order_id: orderId },
       include: { orderItems: true },
     });
 
@@ -30,7 +30,7 @@ const updateOrderStatusController = async (req, res) => {
     const result = await prisma.$transaction(async (tx) => {
       // 1. Update order
       const updatedOrder = await tx.order.update({
-        where: { id: orderId },
+        where: { order_id: orderId },
         data: {
           status,
           approverId: approverId || null,
@@ -42,7 +42,7 @@ const updateOrderStatusController = async (req, res) => {
       // 2. Handle transaction (if provided)
       if (transaction) {
         await tx.transaction.upsert({
-          where: { orderId },
+          where: { order_id: orderId },
           create: {
             orderId,
             paymentMethod: order.paymentMethod || "unknown", // fallback
@@ -68,7 +68,7 @@ const updateOrderStatusController = async (req, res) => {
       if (status === "APPROVED") {
         enrollmentStatusUpdate = { status: "ACTIVE", grantedAt: new Date() };
       } else if (status === "REJECTED") {
-        enrollmentStatusUpdate = { status: "PENDING", grantedAt: null };
+        enrollmentStatusUpdate = { status: "REJECTED", grantedAt: null };
       } else if (status === "CANCELLED") {
         enrollmentStatusUpdate = { status: "SUSPENDED" };
       }

@@ -19,9 +19,7 @@ enum Role {
 enum AttachmentType {
   SLIDE
   PDF
-  EXAM
   ASSIGNMENT
-  OTHER
 }
 
 enum PurchaseStatus {
@@ -32,25 +30,49 @@ enum PurchaseStatus {
 }
 
 enum EnrollmentStatus {
+  REJECTED
   PENDING
   ACTIVE
   SUSPENDED
   COMPLETED
 }
 
+enum AssessmentType {
+  EXAM
+  TEST
+}
+
+enum productType {
+  BOOK
+  LECTURE
+}
+
+enum TabType {
+  NORMAL
+  EXAM
+  QUIZ
+}
+
+enum SubtabRole {
+  CONTENT // Admin adds questions or content
+  ANSWERS // Generated automatically, read-only for users
+  SOLUTION_VIDEO // Admin uploads solution videos
+}
+
 // ===== Models =====
 
 // User model
 model User {
-  id           String   @id @default(uuid())
+  user_id      String   @id @default(uuid())
   email        String?
   firstName    String
   lastName     String
+  username     String   @unique
   passwordHash String
   studentPhone String   @unique
   parentPhone  String?
   gender       String   @default("UNKNOWN")
-  gradeLevel   String   @default("null")
+  gradeLevel   String   @default("1")
   role         Role     @default(STUDENT)
   avatarUrl    String?
   isActive     Boolean  @default(true)
@@ -58,100 +80,204 @@ model User {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  courses       Course[]       @relation("MentorCourses")
-  messagesSent  Message[]      @relation("SenderMessages")
-  messagesRecv  Message[]      @relation("RecipientMessages")
-  cart          Cart?
-  orders        Order[]
-  enrollments   Enrollment[]
-  notifications Notification[]
+  courses           Course[]           @relation("MentorCourses")
+  messagesSent      Message[]          @relation("SenderMessages")
+  messagesRecv      Message[]          @relation("RecipientMessages")
+  cart              Cart?
+  orders            Order[]
+  enrollments       Enrollment[]
+  notifications     Notification[]
+  answers           Answer[]
+  assessmentResults AssessmentResult[]
+  Year              Year?              @relation(fields: [Year_id], references: [year_id])
+  Year_id           String?
 
-  @@index([email])
+  @@index([studentPhone])
 }
 
 // Year model
-model Year {
-  id        String   @id @default(uuid())
-  title     String // e.g., "Third Secondary"
-  order     Int? // Used for sorting (e.g., 1, 2, 3...)
-  courses   Course[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// Course model
+// Course model (parent of Years)
 model Course {
-  id          String    @id @default(uuid())
-  yearId      String
+  course_id   String   @id @default(uuid())
   title       String
   description String?
   mentorId    String?
-  chapters    Chapter[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  years       Year[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  year   Year  @relation(fields: [yearId], references: [id])
-  mentor User? @relation("MentorCourses", fields: [mentorId], references: [id])
-
-  @@index([mentorId])
+  mentor User? @relation("MentorCourses", fields: [mentorId], references: [user_id])
 }
 
-// Chapter model
-model Chapter {
-  id        String    @id @default(uuid())
+// Year model (belongs to Course)
+model Year {
+  year_id   String    @id @default(uuid())
   courseId  String
-  title     String
-  order     Int?
-  lectures  Lecture[]
+  title     String // e.g., "Third Secondary"
+  grade     Int? // Used for sorting
+  chapters  Chapter[]
+  students  User[] // all users in this year
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  course Course @relation(fields: [courseId], references: [id])
+  course Course @relation(fields: [courseId], references: [course_id])
 
   @@index([courseId])
 }
 
+// Chapter model (belongs to Year)
+model Chapter {
+  chapter_id String    @id @default(uuid())
+  yearId     String
+  title      String
+  order      Int?
+  lectures   Lecture[]
+  coverPhoto String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  year Year @relation(fields: [yearId], references: [year_id])
+
+  @@index([yearId])
+}
+
 // Lecture model
 model Lecture {
-  id                String       @id @default(uuid())
-  chapterId         String
-  title             String
-  description       String?
-  videoUrl          String?
-  videoProcessState String?      @default("pending")
-  durationSec       Int?
-  priceCents        Int?
-  purchasable       Boolean      @default(false)
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  attachments       Attachment[]
-  enrollments       Enrollment[]
-  chatRoom          ChatRoom?
+  lecture_id  String   @id @default(uuid())
+  chapterId   String
+  title       String
+  description String?
+  coverPhoto  String?
+  priceCents  Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  chapter Chapter @relation(fields: [chapterId], references: [id])
+  chapter     Chapter      @relation(fields: [chapterId], references: [chapter_id])
+  enrollments Enrollment[]
+  Tab         Tab[]
+  ChatRoom    ChatRoom?
 
   @@index([chapterId])
 }
 
-// Attachment model
-model Attachment {
-  id        String         @id @default(uuid())
-  lectureId String?
-  type      AttachmentType
-  title     String
-  fileUrl   String
-  fileSize  Int?
-  metadata  Json?
-  createdAt DateTime       @default(now())
-
-  lecture Lecture? @relation(fields: [lectureId], references: [id])
-
-  @@index([lectureId])
+// Tabs model
+model Tab {
+  tab_id      String       @id @default(uuid())
+  lectureId   String
+  title       String
+  type        TabType      @default(NORMAL) // NEW: NORMAL, EXAM_QUIZ
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  subtabs     Subtab[]
+  lecture     Lecture      @relation(fields: [lectureId], references: [lecture_id])
+  assessments Assessment[]
 }
 
-// Book model
+// Subtabs model
+model Subtab {
+  subtab_id String     @id @default(uuid())
+  Tab_id    String
+  title     String
+  role      SubtabRole @default(CONTENT) // NEW: CONTENT, ANSWERS, SOLUTION_VIDEO
+  videoUrl  String?
+  text      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  attachments Attachment[]
+  assessments Assessment[]
+  Tab         Tab          @relation(fields: [Tab_id], references: [tab_id])
+}
+
+// Attachment model
+model Attachment {
+  attachment_id String         @id @default(uuid())
+  subtabId      String?
+  type          AttachmentType
+  title         String
+  fileUrl       String
+  fileSize      Int?
+  metadata      Json?
+  createdAt     DateTime       @default(now())
+
+  subtab Subtab? @relation(fields: [subtabId], references: [subtab_id])
+
+  @@index([subtabId])
+}
+
+// ===== Assessment System =====
+model Assessment {
+  assessment_id       String         @id @default(uuid())
+  tabId               String?
+  subtabId            String?
+  title               String
+  type                AssessmentType
+  solutionVideoUrl    String? // only for subtabs
+  isImmediateFeedback Boolean        @default(false) // NEW
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  tab       Tab?               @relation(fields: [tabId], references: [tab_id])
+  subtab    Subtab?            @relation(fields: [subtabId], references: [subtab_id])
+  questions Question[]
+  results   AssessmentResult[]
+}
+
+model Question {
+  question_id  String   @id @default(uuid())
+  assessmentId String
+  text         String
+  imageUrl     String?
+  order        Int?
+  scoreValue   Int      @default(1)
+  createdAt    DateTime @default(now())
+
+  assessment Assessment @relation(fields: [assessmentId], references: [assessment_id])
+  options    Option[]
+  answers    Answer[]
+}
+
+model Option {
+  option_id  String  @id @default(uuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [question_id])
+  answers  Answer[]
+}
+
+model Answer {
+  answer_id  String   @id @default(uuid())
+  userId     String
+  questionId String
+  optionId   String
+  isCorrect  Boolean
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [user_id])
+  question Question @relation(fields: [questionId], references: [question_id])
+  option   Option   @relation(fields: [optionId], references: [option_id])
+}
+
+model AssessmentResult {
+  AssessmentResult_id String   @id @default(uuid())
+  userId              String
+  assessmentId        String
+  scoreObtained       Int
+  maxScore            Int
+  completedAt         DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [user_id])
+  assessment Assessment @relation(fields: [assessmentId], references: [assessment_id])
+
+  @@unique([userId, assessmentId])
+}
+
+// ===== Commerce Models (unchanged except relations) =====
+
 model Book {
-  id          String   @id @default(uuid())
+  book_id     String   @id @default(uuid())
   title       String
   author      String?
   description String?
@@ -160,38 +286,37 @@ model Book {
   updatedAt   DateTime @updatedAt
 }
 
-// Cart model
 model Cart {
-  id        String     @id @default(uuid())
+  cart_id   String     @id @default(uuid())
   userId    String     @unique
   items     CartItem[]
   updatedAt DateTime   @updatedAt
   createdAt DateTime   @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [user_id])
 }
 
-// CartItem model
 model CartItem {
-  id          String   @id @default(uuid())
-  cartId      String
-  productType String
-  productId   String
-  title       String
-  quantity    Int      @default(1)
-  priceCents  Int
-  addedAt     DateTime @default(now())
+  cart_item_id String      @id @default(uuid())
+  cartId       String
+  productType  productType
+  productId    String
+  title        String
+  quantity     Int         @default(1)
+  priceCents   Int
+  addedAt      DateTime    @default(now())
 
-  cart Cart @relation(fields: [cartId], references: [id])
+  cart Cart @relation(fields: [cartId], references: [cart_id])
 
   @@unique([cartId, productType, productId])
   @@index([cartId])
 }
 
-// Order model
 model Order {
-  id                String         @id @default(uuid())
+  order_id          String         @id @default(uuid())
   userId            String
+  usableOrderId     String         @unique
+  reciteId          String         @unique
   totalCents        Int
   status            PurchaseStatus @default(PENDING)
   createdAt         DateTime       @default(now())
@@ -205,80 +330,75 @@ model Order {
   phoneNumber       String
   parentPhoneNumber String?
   deliveryAddress   String?
-  learningCenter    String? // e.g., "Downtown Center"
-  paymentMethod     String? // e.g., "bank_transfer", "credit_card", "paypal"
-  paymentReceipt    String? // URL or path to uploaded receipt
+  learningCenter    String?
+  paymentMethod     String?
+  paymentReceipt    String?
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [user_id])
 
   @@index([userId, status])
 }
 
-// OrderItem model
 model OrderItem {
-  id          String       @id @default(uuid())
-  orderId     String
-  productType String
-  productId   String
-  title       String
-  quantity    Int          @default(1)
-  priceCents  Int
-  enrollments Enrollment[]
-  createdAt   DateTime     @default(now())
+  order_item_id String       @id @default(uuid())
+  orderId       String
+  productType   productType
+  productId     String
+  title         String
+  quantity      Int          @default(1)
+  priceCents    Int
+  enrollments   Enrollment[]
+  createdAt     DateTime     @default(now())
 
-  order Order @relation(fields: [orderId], references: [id])
+  order Order @relation(fields: [orderId], references: [order_id])
 
   @@index([orderId])
 }
 
-// Transaction model
 model Transaction {
-  id            String   @id @default(uuid())
-  orderId       String   @unique
-  paymentMethod String // reference to Order.paymentMethod
-  code          String? // optional reference (could be bank code, transaction id, etc.)
-  amountCents   Int
-  currency      String   @default("EGP")
-  success       Boolean  @default(false)
-  rawResponse   Json?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  transaction_id String   @id @default(uuid())
+  orderId        String   @unique
+  paymentMethod  String
+  code           String?
+  amountCents    Int
+  currency       String   @default("EGP")
+  success        Boolean  @default(false)
+  rawResponse    Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  order Order @relation(fields: [orderId], references: [id])
+  order Order @relation(fields: [orderId], references: [order_id])
 }
 
-// Enrollment model
 model Enrollment {
-  id          String           @id @default(uuid())
-  userId      String
-  lectureId   String
-  status      EnrollmentStatus @default(PENDING)
-  orderItemId String?
-  grantedAt   DateTime?
-  expiresAt   DateTime?
-  createdAt   DateTime         @default(now())
+  enrollment_id String           @id @default(uuid())
+  userId        String
+  lectureId     String
+  status        EnrollmentStatus @default(PENDING)
+  orderItemId   String?
+  grantedAt     DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime         @default(now())
 
-  user      User       @relation(fields: [userId], references: [id])
-  lecture   Lecture    @relation(fields: [lectureId], references: [id])
-  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+  user      User       @relation(fields: [userId], references: [user_id])
+  lecture   Lecture    @relation(fields: [lectureId], references: [lecture_id])
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [order_item_id])
 
   @@unique([userId, lectureId])
   @@index([lectureId])
 }
 
-// ChatRoom model
 model ChatRoom {
-  id        String    @id @default(uuid())
-  lectureId String?   @unique
-  title     String?
-  createdAt DateTime  @default(now())
-  messages  Message[]
-  lecture   Lecture?  @relation(fields: [lectureId], references: [id])
+  chatroom_id String    @id @default(uuid())
+  lectureId   String?   @unique
+  title       String?
+  createdAt   DateTime  @default(now())
+  messages    Message[]
+  lecture     Lecture?  @relation(fields: [lectureId], references: [lecture_id])
 }
 
-// Message model
 model Message {
-  id          String   @id @default(uuid())
+  message_id  String   @id @default(uuid())
   chatRoomId  String
   senderId    String
   recipientId String?
@@ -287,25 +407,24 @@ model Message {
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  chatRoom  ChatRoom @relation(fields: [chatRoomId], references: [id])
-  sender    User     @relation("SenderMessages", fields: [senderId], references: [id])
-  recipient User?    @relation("RecipientMessages", fields: [recipientId], references: [id])
+  chatRoom  ChatRoom @relation(fields: [chatRoomId], references: [chatroom_id])
+  sender    User     @relation("SenderMessages", fields: [senderId], references: [user_id])
+  recipient User?    @relation("RecipientMessages", fields: [recipientId], references: [user_id])
 
   @@index([chatRoomId, createdAt])
   @@index([recipientId, isRead])
 }
 
-// Notification model
 model Notification {
-  id        String   @id @default(uuid())
-  userId    String
-  title     String
-  body      String
-  seen      Boolean  @default(false)
-  meta      Json?
-  createdAt DateTime @default(now())
+  notification_id String   @id @default(uuid())
+  userId          String
+  title           String
+  body            String
+  seen            Boolean  @default(false)
+  meta            Json?
+  createdAt       DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [user_id])
 
   @@index([userId, seen])
 }

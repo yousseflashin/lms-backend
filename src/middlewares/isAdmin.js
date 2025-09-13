@@ -25,7 +25,7 @@ const isAdmin = async (req, res, next) => {
   const user_id = payload.id;
 
   const user = await prisma.user.findUnique({
-    where: { id: user_id },
+    where: { user_id },
   });
 
   if (!user)
@@ -49,7 +49,7 @@ const isAdmin = async (req, res, next) => {
       "Unauthorized: user is not an admin or mentor",
       HTTP_401_UNAUTHORIZED
     );
-  
+
   req.user = user;
 
   next();

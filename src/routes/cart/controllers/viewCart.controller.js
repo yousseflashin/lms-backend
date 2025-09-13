@@ -9,7 +9,7 @@ const logger = require("../../../configs/logger");
 
 const viewCartController = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.user_id;
 
     const cart = await prisma.cart.findUnique({
       where: { userId },

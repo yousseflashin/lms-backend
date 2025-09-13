@@ -14,7 +14,7 @@ const listOrders = async (req, res) => {
     const {
       page = 1,
       limit = 20,
-      id,
+      orderId,
       userId,
       status,
       phoneNumber,
@@ -31,34 +31,38 @@ const listOrders = async (req, res) => {
 
     // ---- FILTERS ----
     const filters = {};
-    if (id) filters.id = id;
-    if (userId) filters.userId = userId;
+    if (orderId) filters.order_id = orderId; // ✅ match schema
+    if (userId) filters.user_id = userId; // ✅ match schema
     if (status) filters.status = status;
-    if (phoneNumber) filters.phoneNumber = { contains: phoneNumber, mode: "insensitive" };
-    if (fullName) filters.fullName = { contains: fullName, mode: "insensitive" };
-    if (paymentMethod) filters.paymentMethod = paymentMethod;
+    if (phoneNumber) {
+      filters.phone_number = { contains: phoneNumber, mode: "insensitive" }; // ✅ match schema
+    }
+    if (fullName) {
+      filters.full_name = { contains: fullName, mode: "insensitive" }; // ✅ match schema
+    }
+    if (paymentMethod) filters.payment_method = paymentMethod; // ✅ match schema
 
     if (minTotal || maxTotal) {
-      filters.totalCents = {};
-      if (minTotal) filters.totalCents.gte = parseInt(minTotal, 10);
-      if (maxTotal) filters.totalCents.lte = parseInt(maxTotal, 10);
+      filters.total_cents = {}; // ✅ match schema
+      if (minTotal) filters.total_cents.gte = parseInt(minTotal, 10);
+      if (maxTotal) filters.total_cents.lte = parseInt(maxTotal, 10);
     }
 
     if (startDate || endDate) {
-      filters.createdAt = {};
+      filters.created_at = {}; // ✅ match schema
       if (startDate) {
         const fromDate = new Date(startDate);
         if (isNaN(fromDate)) {
           return ApiError(res, "Invalid startDate format", HTTP_400_BAD_REQUEST);
         }
-        filters.createdAt.gte = fromDate;
+        filters.created_at.gte = fromDate;
       }
       if (endDate) {
         const toDate = new Date(endDate);
         if (isNaN(toDate)) {
           return ApiError(res, "Invalid endDate format", HTTP_400_BAD_REQUEST);
         }
-        filters.createdAt.lte = toDate;
+        filters.created_at.lte = toDate;
       }
     }
 
@@ -68,10 +72,10 @@ const listOrders = async (req, res) => {
         where: filters,
         skip: (pageNumber - 1) * pageSize,
         take: pageSize,
-        orderBy: { createdAt: "desc" },
+        orderBy: { created_at: "desc" }, // ✅ match schema
         include: {
-          user: true,
-          orderItems: true,
+          user: true, // ✅ relation is correct, Prisma auto maps user_id → user
+          order_items: true, // ✅ match schema
           transaction: true,
         },
       }),

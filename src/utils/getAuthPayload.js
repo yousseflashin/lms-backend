@@ -1,6 +1,6 @@
 function getAuthPayload(user) {
   return {
-    id: user.id,
+    id: user.user_id,
     phone: user.phone,
     role: user.role,
   };

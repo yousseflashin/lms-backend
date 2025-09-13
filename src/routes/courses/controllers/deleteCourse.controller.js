@@ -15,7 +15,7 @@ const deleteCourse = async (req, res) => {
     const { id } = req.params;
 
     await prisma.course.delete({
-      where: { id },
+      where: { course_id: id },
     });
 
     return ApiSuccess(res, null, "Course deleted successfully.", HTTP_204_NO_CONTENT);

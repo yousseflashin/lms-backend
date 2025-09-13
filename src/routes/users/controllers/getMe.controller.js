@@ -11,17 +11,20 @@ const logger = require("../../../configs/logger");
 
 const getme = async (req, res) => {
   try {
-    const user = req.user; 
+    const userId = req.user.user_id;
 
-    if (!user) {
+    if (!userId) {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }
-
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      include: { Year: true }
+    });
 
     return ApiSuccess(
       res,
       {
-        id: user.id,
+        user_id: user.user_id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
@@ -29,6 +32,7 @@ const getme = async (req, res) => {
         parentPhone: user.parentPhone,
         avatarUrl: user.avatarUrl,
         role: user.role,
+        yearTitle: user.Year?.title
       },
       "Login successful.",
       HTTP_200_SUCCESS

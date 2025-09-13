@@ -11,7 +11,7 @@ const updateYear = async (req, res) => {
     const { id } = req.params;
 
     const updatedYear = await prisma.year.update({
-      where: { id },
+      where: { year_id: id },
       data: { ...req.body }, // directly update using request body
     });
 

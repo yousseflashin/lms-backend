@@ -10,25 +10,25 @@ const logger = require("../../../configs/logger");
 
 const changeUserRoleController = async (req, res) => {
   try {
-    const { userId, newRole } = req.body;
+    const { userId, role } = req.body;
 
     // Validate inputs
-    if (!userId || !newRole) {
+    if (!userId || !role) {
       return ApiError(res, "User ID and new role are required.", HTTP_400_BAD_REQUEST);
     }
 
     // Check if user exists
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { user_id: userId } });
     if (!user) {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }
 
     // Update role
     const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data: { role: newRole },
+      where: { user_id: userId },
+      data: { role: role },
       select: {
-        id: true,
+        user_id: true,
         email: true,
         firstName: true,
         lastName: true,
@@ -39,7 +39,7 @@ const changeUserRoleController = async (req, res) => {
     return ApiSuccess(
       res,
       updatedUser,
-      `Role updated to ${newRole} successfully.`,
+      `Role updated to ${role} successfully.`,
       HTTP_200_SUCCESS
     );
   } catch (error) {

@@ -9,9 +9,9 @@ const getAllYears = require("./controllers/getAllYears.controller");
 const updateYear = require("./controllers/updateYear.controller");
 
 // // Auth routes
-yearRouter.post("/create-ed-year",isAdmin, createYear);
-yearRouter.delete("/delete-ed-year",isAdmin, deleteYear);
+yearRouter.post("/create-ed-year", isAdmin, createYear);
+yearRouter.delete("/delete-ed-year/:id", isAdmin, deleteYear);
 yearRouter.get("/ed-years", getAllYears);
-yearRouter.patch("/update-ed-year",isAdmin, updateYear);
+yearRouter.patch("/update-ed-year/:id", isAdmin, updateYear);
 
 module.exports = yearRouter;

@@ -7,17 +7,28 @@ const {
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 
-// Create Year
 const createYear = async (req, res) => {
   try {
-    const { title, order } = req.body;
+    const { courseId, title, grade } = req.body;
 
-    if (!title || typeof order !== "number") {
-      return ApiError(res, "Title and order are required.", HTTP_400_BAD_REQUEST);
+    if (!courseId || !title) {
+      return ApiError(res, "Course ID and title are required.", HTTP_400_BAD_REQUEST);
+    }
+
+    // Ensure course exists
+    const course = await prisma.course.findUnique({
+      where: { course_id: courseId },
+    });
+    if (!course) {
+      return ApiError(res, "Course not found.", HTTP_400_BAD_REQUEST);
     }
 
     const year = await prisma.year.create({
-      data: { title, order },
+      data: {
+        courseId,
+        title,
+        grade: grade || null,
+      },
     });
 
     return ApiSuccess(res, year, "Year created successfully.", HTTP_201_CREATED);
@@ -26,6 +37,5 @@ const createYear = async (req, res) => {
     return ApiError(res, "Failed to create year.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
-
 
 module.exports = createYear;

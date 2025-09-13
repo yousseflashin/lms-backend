@@ -28,8 +28,7 @@ const getAllCourses = async (req, res) => {
 
     // ---- FILTERS ----
     const filters = {};
-    if (id) filters.id = id;
-    if (yearId) filters.yearId = yearId;
+    if (id) filters.course_id = id;
     if (mentorId) filters.mentorId = mentorId;
     if (title) filters.title = { contains: title, mode: "insensitive" };
 
@@ -53,8 +52,16 @@ const getAllCourses = async (req, res) => {
 
     // ---- FETCH DATA ----
     let courses = await prisma.course.findMany({
-      where: filters,
-      include: { chapters: true, year: true, mentor: true },
+      where: {
+        ...filters,
+        years: yearId ? { some: { year_id: yearId } } : undefined, // ✅ filter by yearId relation
+      },
+      include: {
+        years: {
+          include: { chapters: true },
+        },
+        mentor: true,
+      },
     });
 
     if (!courses.length) {

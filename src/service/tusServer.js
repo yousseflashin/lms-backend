@@ -11,10 +11,10 @@ async function handleTusFinish(upload) {
     const raw = await fs.readFile(infoFilePath, 'utf8');
     const info = JSON.parse(raw);
     const metadata = info.metadata || {};
-    const { filename, type = 'video', userId } = metadata;
+    const { filename, type = 'video', userId, subtab_id } = metadata;
 
     // Store temp info in Redis (expires in 24h)
-    const redisKey = `pendingUpload:${userId}`;
+    const redisKey = `pendingUpload:${userId}:${subtab_id}`;
     await redisClient.set(
       redisKey,
       JSON.stringify({

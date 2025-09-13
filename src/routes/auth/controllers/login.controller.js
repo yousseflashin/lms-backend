@@ -5,30 +5,30 @@ const {
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
-const comparePassword = require("../../../utils/comparePassword");
 const generateToken = require("../../../utils/generateToken");
 const logger = require("../../../configs/logger");
 
 const loginController = async (req, res) => {
   try {
-    const { identifier, password } = req.body; 
-    // identifier = could be email OR studentPhone
+    const { identifier, password } = req.body;
+    // identifier = could be email OR student_phone
 
     if (!identifier || !password) {
       return ApiError(res, "Identifier and password are required.", HTTP_400_BAD_REQUEST);
     }
 
-    // Find user by email OR studentPhone
+    // Find user by email OR student_phone
     const user = await prisma.user.findFirst({
       where: {
         OR: [
-          { email: identifier },
+          { username: identifier },
           { studentPhone: identifier },
         ],
       },
       select: {
-        id: true,
+        user_id: true,
         email: true,
+        username: true,
         firstName: true,
         lastName: true,
         studentPhone: true,
@@ -38,20 +38,19 @@ const loginController = async (req, res) => {
         passwordHash: true,
       },
     });
-  
+
     if (!user) {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }
 
-    // Compare passwords
-    const isMatch = await comparePassword(password, user.passwordHash);
-    if (!isMatch) {
+    // Compare raw passwords
+    if (password !== user.passwordHash) {
       return ApiError(res, "Invalid credentials.", HTTP_400_BAD_REQUEST);
     }
 
     // Generate JWT token
     const token = await generateToken(
-      { id: user.id, role: user.role },
+      { user_id: user.user_id, role: user.role },
       process.env.JWT_SECRET,
       "1d"
     );
@@ -60,13 +59,13 @@ const loginController = async (req, res) => {
       res,
       {
         token,
-        id: user.id,
+        user_id: user.user_id,
         email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        studentPhone: user.studentPhone,
-        parentPhone: user.parentPhone,
-        avatarUrl: user.avatarUrl,
+        first_name: user.firstName,
+        last_name: user.lastName,
+        student_phone: user.studentPhone,
+        parent_phone: user.parentPhone,
+        avatar_url: user.avatarUrl,
         role: user.role,
       },
       "Login successful.",

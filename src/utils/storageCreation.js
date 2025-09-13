@@ -9,20 +9,20 @@ const FOLDER_STRUCTURE = {
   videoAttachment: {
     base: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId'],
     videos: {
-      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'videos', 'raw'],
-      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'videos', 'hls']
+      raw: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'videos', 'raw'],
+      hls: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'videos', 'hls']
     },
     attachments: {
-      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'pdf'],
-      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'slides'],
-      assignments: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'assignments'],
-      quizzes: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', 'attachments', 'quizzes']
-    }
+      pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'attachments', 'pdf'],
+      slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'attachments', 'slides'],
+    },
   },
   images: {
     receipts: ['images', 'receipts', ':userId'],
     users: ['images', 'users', ':userId'],
-    lecture: ['images', 'lecturepreview']
+    lectureCover: ['images', 'lecturecover', ':lectureTitle', ':lectureId', 'cover'],
+    chapterCover: ['images', 'chaptercover', ':chapterTitle', ':chapterId', 'cover'],
+    question: ['images', ':assessmentsId', 'questions', ':questionId'],
   }
 };
 
@@ -64,27 +64,31 @@ async function getAndEnsureFolder(parts, params) {
 }
 
 // Raw video
-async function getVideoRawFolder({ yearTitle, courseTitle, lectureTitle, lectureId }) {
+async function getVideoRawFolder({ yearTitle, courseTitle, lectureTitle, lectureId, tabTitle, subTabTitle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.raw, {
     yearTitle,
     courseTitle,
     lectureTitle,
-    lectureId
+    lectureId,
+    tabTitle,
+    subTabTitle
   });
 }
 
 // HLS video
-async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTitle, lectureId }) {
+async function getVideoHlsFolder({ yearTitle, courseTitle, lectureTitle, lectureId, tabTitle, subTabTitle }) {
   return getAndEnsureFolder(FOLDER_STRUCTURE.videoAttachment.videos.hls, {
     yearTitle,
     courseTitle,
     lectureTitle,
-    lectureId
+    lectureId,
+    tabTitle,
+    subTabTitle
   });
 }
 
 // Attachments
-async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle, lectureId }) {
+async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle, lectureId, tabTitle, subTabTitle }) {
   if (!FOLDER_STRUCTURE.videoAttachment.attachments[type]) {
     throw new Error(`Invalid attachment type: ${type}`);
   }
@@ -92,7 +96,9 @@ async function getAttachmentFolder(type, { yearTitle, courseTitle, lectureTitle,
     yearTitle,
     courseTitle,
     lectureTitle,
-    lectureId
+    lectureId,
+    tabTitle,
+    subTabTitle
   });
 }
 

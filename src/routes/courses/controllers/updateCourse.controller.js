@@ -15,7 +15,7 @@ const updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
     const updatedCourse = await prisma.course.update({
-      where: { id },
+      where: { course_id: id },
       data: { ...req.body },
     });
 

@@ -6,7 +6,7 @@ const { generateImageFilename } = require("../utils/fileNamingUtils"); // your n
 const storage = multer.diskStorage({
   destination: async function (req, file, cb) {
     try {
-      const BASE_UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads');
+      const BASE_UPLOAD_DIR = path.join(__dirname, '../../uploads');
       // Example: type could be 'users', 'recits', or 'lecture'
       // const type = req.body.type || "users";
       // const userId = req.body.userId; // must be passed in request

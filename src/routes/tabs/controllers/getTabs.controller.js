@@ -1,3 +1,4 @@
+// controllers/tabs/getTab.js
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_400_BAD_REQUEST,
@@ -8,25 +9,25 @@ const logger = require("../../../configs/logger");
 
 const getTab = async (req, res) => {
   try {
-    const { tabId } = req.body;
-    const filter = {}
-    if (tabId) filter.tab_id = tabId;
-    const tab = await prisma.tab.findUnique({ where: filter });
+    const { tabId } = req.query;
 
-    if (!tab) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Tab not found"));
+    if (!tabId) {
+      return ApiError(res, "tabId is required", HTTP_400_BAD_REQUEST);
     }
 
-    return res
-      .status(200)
-      .json(new ApiSuccess("Tab fetched successfully", tab));
+    const tab = await prisma.tab.findUnique({
+      where: { tab_id: tabId },
+      include: { subtabs: true },
+    });
+
+    if (!tab) {
+      return ApiError(res, "Tab not found", HTTP_400_BAD_REQUEST);
+    }
+
+    return ApiSuccess(res, tab, "Tab fetched successfully");
   } catch (err) {
     logger.error("Error fetching tab:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to fetch tab"));
+    return ApiError(res, "Failed to fetch tab", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

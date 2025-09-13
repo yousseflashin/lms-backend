@@ -1,8 +1,11 @@
+// controllers/subtabs/deleteSubtab.js
 const path = require("path");
 const fs = require("fs/promises");
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 const { sanitizeName } = require("../../../utils/storageCreation");
+const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
+const { HTTP_404_NOT_FOUND, HTTP_500_INTERNAL_SERVER_ERROR } = require("../../../utils/statusCodes");
 
 const deleteSubtab = async (req, res) => {
   try {
@@ -21,7 +24,9 @@ const deleteSubtab = async (req, res) => {
       },
     });
 
-    if (!subtab) return res.status(404).json({ error: "Subtab not found" });
+    if (!subtab) {
+      return ApiError(res, "Subtab not found", HTTP_404_NOT_FOUND);
+    }
 
     // Build full folder path
     const lecture = subtab.Tab.lecture;
@@ -49,13 +54,12 @@ const deleteSubtab = async (req, res) => {
       logger.warn("Could not delete subtab folder: " + e.message);
     }
 
-    // Delete record
     await prisma.subtab.delete({ where: { subtab_id: subtabId } });
 
-    res.json({ message: "Subtab deleted successfully" });
+    return ApiSuccess(res, {}, "Subtab deleted successfully");
   } catch (err) {
-    logger.error(err);
-    res.status(500).json({ error: err.message });
+    logger.error("Delete Subtab Error:", err);
+    return ApiError(res, "Failed to delete subtab.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

@@ -10,8 +10,8 @@ const updateLecture = require('./controllers/updateTabs.controller');
 
 tabRouter.post('/create', isAdmin, createLecture);
 tabRouter.get('/', listLectures);
-tabRouter.delete('/:id', isAdmin, deleteLecture);
-tabRouter.patch('/:id', isAdmin, updateLecture);
+tabRouter.delete('/:tabId', isAdmin, deleteLecture);
+tabRouter.patch('/:tabId', isAdmin, updateLecture);
 
 
 module.exports = tabRouter;

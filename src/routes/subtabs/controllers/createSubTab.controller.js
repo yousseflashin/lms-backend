@@ -14,49 +14,43 @@ const createSubtab = async (req, res) => {
     const userId = req.user?.user_id;
 
     if (!userId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("User ID required"));
+      return ApiError(res, "User ID required", HTTP_400_BAD_REQUEST);
     }
 
     // fetch parent tab
     const parentTab = await prisma.tab.findUnique({ where: { tab_id: tabId } });
     if (!parentTab) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Parent Tab not found"));
+      return ApiError(res, "Parent Tab not found", HTTP_400_BAD_REQUEST);
     }
 
-    // Prevent manual creation for Exam/Quiz tabs (they are auto-generated)
+    // Prevent manual creation for Exam/Quiz tabs
     if (["EXAM", "QUIZ"].includes(parentTab.type)) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Cannot manually add subtabs to EXAM/QUIZ tabs (they are auto-generated)"));
+      return ApiError(
+        res,
+        "Cannot manually add subtabs to EXAM/QUIZ tabs (they are auto-generated)",
+        HTTP_400_BAD_REQUEST
+      );
     }
 
     // count subtabs for auto-numbering
     const subtabCount = await prisma.subtab.count({
-      where: { tabTab_id: tabId },
+      where: { Tab_id: tabId },
     });
 
     const subtabTitle = `${parentTab.title}.${subtabCount + 1}`;
 
     const subtab = await prisma.subtab.create({
       data: {
-        tabTab_id: tabId,
+        Tab_id: tabId,
         title: subtabTitle,
-        role: "CONTENT", // default content subtab for normal tabs
+        role: "CONTENT",
       },
     });
 
-    return res
-      .status(HTTP_201_CREATED)
-      .json(new ApiSuccess("Subtab created successfully", subtab));
+    return ApiSuccess(res, subtab, "Subtab created successfully", HTTP_201_CREATED);
   } catch (err) {
     logger.error(`Create Subtab Error: ${err.message}`);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to create subtab."));
+    return ApiError(res, "Failed to create subtab.", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

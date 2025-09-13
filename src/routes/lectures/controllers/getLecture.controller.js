@@ -97,6 +97,7 @@ const listLectures = async (req, res) => {
               : undefined,
             include: { user: true, orderItem: true }, // ✅ fixed relation name
           },
+          Tab: true, // Include related tabs
         },
         orderBy: {
           [sort_by]: sort_order.toLowerCase(),

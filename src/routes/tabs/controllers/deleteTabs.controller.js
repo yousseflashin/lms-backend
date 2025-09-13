@@ -1,3 +1,4 @@
+// controllers/tabs/deleteTab.js
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_500_INTERNAL_SERVER_ERROR,
@@ -11,14 +12,10 @@ const deleteTab = async (req, res) => {
 
     await prisma.tab.delete({ where: { tab_id: tabId } });
 
-    return res
-      .status(200)
-      .json(new ApiSuccess("Tab deleted successfully"));
+    return ApiSuccess(res, {}, "Tab deleted successfully");
   } catch (err) {
     logger.error("Error deleting tab:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to delete tab"));
+    return ApiError(res, "Failed to delete tab", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

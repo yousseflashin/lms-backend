@@ -13,8 +13,8 @@ const updateSubTab = require('./controllers/updateSubTab.controller');
 
 subtabsRouter.post('/create', isAdmin, createSubTab);
 subtabsRouter.get('/', getSubTabs);
-subtabsRouter.delete('/:id', isAdmin, deleteSubTab);
-subtabsRouter.patch('/:id', isAdmin, uploadHandling(upload.fields([{ name: "attachments", maxCount: 10 }])), updateSubTab);
+subtabsRouter.delete('/:subtabId', isAdmin, deleteSubTab);
+subtabsRouter.patch('/:subtabId', isAdmin, uploadHandling(upload.fields([{ name: "attachments", maxCount: 10 }])), updateSubTab);
 
 
 

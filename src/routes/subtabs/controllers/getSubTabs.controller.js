@@ -1,3 +1,4 @@
+// controllers/subtabs/listSubtabs.js
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
@@ -12,8 +13,8 @@ const listSubtabs = async (req, res) => {
 
     const filters = {};
     if (subtabId) filters.subtab_id = subtabId;
-    if (lectureId) filters.lectureId = lectureId;
-    if (tabId) filters.tabTab_id = tabId;
+    if (lectureId) filters.lecture_id = lectureId;
+    if (tabId) filters.tab_id = tabId;
     if (title) filters.title = { contains: title };
     if (hasVideo) filters.videoUrl = hasVideo === "true" ? { not: null } : null;
     if (createdFrom || createdTo) {

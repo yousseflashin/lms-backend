@@ -1994,11 +1994,16 @@ paths:
             schema:
               type: object
               properties:
-                title:
+                lectureId:
                   type: string
-                description:
+                  description: ID of the lecture to attach this tab to
+                  example: "123e4567-e89b-12d3-a456-426614174000"
+                type:
                   type: string
-              required: [title]
+                  description: Optional tab type; when EXAM/QUIZ, subtabs are auto-generated
+                  enum: [NORMAL, EXAM, QUIZ]
+                  example: NORMAL
+              required: [lectureId]
       responses:
         "201":
           description: Tab created
@@ -2010,6 +2015,12 @@ paths:
     get:
       summary: List tabs
       tags: [Tabs]
+      parameters:
+        - in: query
+          name: tabId
+          schema:
+            type: string
+          description: Filter by tab ID
       responses:
         "200":
           description: Tabs list
@@ -2017,7 +2028,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-  /api/tab/{id}:
+  /api/tab/{tabId}:
     delete:
       summary: Delete tab (Admin only)
       tags: [Tabs]
@@ -2025,7 +2036,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: tabId
           required: true
           schema:
             type: string
@@ -2043,7 +2054,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: tabId
           required: true
           schema:
             type: string
@@ -2053,6 +2064,13 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                  description: New tab title
+                  example: "Tab 3"
       responses:
         "200":
           description: Tab updated
@@ -2071,18 +2089,15 @@ paths:
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               type: object
               properties:
-                title:
+                tabId:
                   type: string
-                attachments:
-                  type: array
-                  items:
-                    type: string
-                    format: binary
-              required: [title]
+                  description: Parent tab ID to create the subtab under
+                  example: "123e4567-e89b-12d3-a456-426614174000"
+              required: [tabId]
       responses:
         "201":
           description: Subtab created
@@ -2094,6 +2109,44 @@ paths:
     get:
       summary: List subtabs
       tags: [Subtabs]
+      parameters:
+        - in: query
+          name: subtabId
+          schema:
+            type: string
+          description: Filter by subtab ID
+        - in: query
+          name: lectureId
+          schema:
+            type: string
+          description: Filter by lecture ID
+        - in: query
+          name: tabId
+          schema:
+            type: string
+          description: Filter by tab ID
+        - in: query
+          name: title
+          schema:
+            type: string
+          description: Filter by title (contains)
+        - in: query
+          name: hasVideo
+          schema:
+            type: boolean
+          description: true to return only subtabs with video, false for only without
+        - in: query
+          name: createdFrom
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt >= this date
+        - in: query
+          name: createdTo
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt <= this date
       responses:
         "200":
           description: Subtabs list
@@ -2101,7 +2154,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-  /api/subtab/{id}:
+  /api/subtab/{subtabId}:
     delete:
       summary: Delete subtab (Admin only)
       tags: [Subtabs]
@@ -2109,7 +2162,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: subtabId
           required: true
           schema:
             type: string
@@ -2127,7 +2180,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: subtabId
           required: true
           schema:
             type: string
@@ -2138,10 +2191,12 @@ paths:
             schema:
               type: object
               properties:
-                title:
+                text:
                   type: string
+                  description: Optional text/content for the subtab
                 attachments:
                   type: array
+                  description: Optional new attachments to upload (replaces existing)
                   items:
                     type: string
                     format: binary

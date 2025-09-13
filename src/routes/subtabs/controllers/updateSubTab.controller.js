@@ -1,3 +1,4 @@
+// controllers/subtabs/updateSubtab.js
 const path = require("path");
 const fs = require("fs/promises");
 const prisma = require("../../../configs/prismaClient");
@@ -21,17 +22,18 @@ const {
 const updateSubtab = async (req, res) => {
   try {
     const { subtabId } = req.params;
+    logger.info(req.params.subtabId);
     const { text } = req.body;
     const userId = req.user.user_id;
 
-    // ------------------- Fetch Subtab -------------------
+    // Fetch Subtab
     const subtab = await prisma.subtab.findUnique({
       where: { subtab_id: subtabId },
       include: {
         Tab: {
           include: {
             lecture: {
-              include: { chapter: { include: { course: { include: { year: true } } } } },
+              include: { chapter: { include: { year: { include: { course: true } } } } },
             },
           },
         },
@@ -44,10 +46,9 @@ const updateSubtab = async (req, res) => {
 
     let videoUrl = subtab.videoUrl;
 
-    // ------------------- Handle Video (check Redis) -------------------
+    // Handle Video (check Redis)
     const redisKey = `pendingUpload:${userId}:${subtabId}`;
     const uploadDataRaw = await redisClient.get(redisKey);
-
     if (uploadDataRaw) {
       try {
         const { tempFilePath, originalName } = JSON.parse(uploadDataRaw);
@@ -55,8 +56,8 @@ const updateSubtab = async (req, res) => {
 
         if (stat) {
           const lecture = subtab.Tab.lecture;
-          const yearTitle = sanitizeName(lecture.chapter.course.year.title);
-          const courseTitle = sanitizeName(lecture.chapter.course.title);
+          const yearTitle = sanitizeName(lecture.chapter.year.title);
+          const courseTitle = sanitizeName(lecture.chapter.year.course.title);
           const lectureTitle = sanitizeName(lecture.title);
           const tabTitle = sanitizeName(subtab.Tab.title);
           const subTabTitle = sanitizeName(subtab.title);
@@ -106,7 +107,7 @@ const updateSubtab = async (req, res) => {
       }
     }
 
-    // ------------------- Handle Attachments (via Multer) -------------------
+    // Handle Attachments (via Multer)
     const newAttachments = [];
     if (req.files?.attachments?.length) {
       const lecture = subtab.Tab.lecture;
@@ -139,7 +140,7 @@ const updateSubtab = async (req, res) => {
       }
     }
 
-    // ------------------- Update Subtab -------------------
+    // Update Subtab
     const updated = await prisma.subtab.update({
       where: { subtab_id: subtabId },
       data: {

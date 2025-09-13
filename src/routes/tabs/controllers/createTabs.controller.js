@@ -13,14 +13,10 @@ const createTab = async (req, res) => {
     const { lectureId, type } = req.body;
 
     if (!lectureId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("lectureId is required"));
+      return ApiError(res, "lectureId is required", HTTP_400_BAD_REQUEST);
     }
     if (type && !["NORMAL", "EXAM", "QUIZ"].includes(type)) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Invalid tab type"));
+      return ApiError(res, "Invalid tab type", HTTP_400_BAD_REQUEST);
     }
 
     // count existing tabs to generate sequential title
@@ -32,30 +28,25 @@ const createTab = async (req, res) => {
       data: { lectureId, title: tabTitle, type: type || "NORMAL" },
     });
 
-    // Auto-create 3 subtabs for EXAM or QUIZ with the exact naming you asked
+    // Auto-create 3 subtabs for EXAM or QUIZ
     if (["EXAM", "QUIZ"].includes(tab.type)) {
       const firstTitle = tab.type === "QUIZ" ? "Quiz" : "Exam";
       const secondTitle = "See Your Answers";
       const thirdTitle = tab.type === "QUIZ" ? "Solve the Quiz" : "Solve the Exam";
 
-      // createMany is OK (we don't need the returned subtabs here)
       await prisma.subtab.createMany({
         data: [
-          { tabTab_id: tab.tab_id, title: firstTitle, role: "CONTENT" },
-          { tabTab_id: tab.tab_id, title: secondTitle, role: "ANSWERS" },
-          { tabTab_id: tab.tab_id, title: thirdTitle, role: "SOLUTION_VIDEO" },
+          { tab_id: tab.tab_id, title: firstTitle, role: "CONTENT" },
+          { tab_id: tab.tab_id, title: secondTitle, role: "ANSWERS" },
+          { tab_id: tab.tab_id, title: thirdTitle, role: "SOLUTION_VIDEO" },
         ],
       });
     }
 
-    return res
-      .status(HTTP_201_CREATED)
-      .json(new ApiSuccess("Tab created successfully", tab));
+    return ApiSuccess(res, tab, "Tab created successfully", HTTP_201_CREATED);
   } catch (err) {
     logger.error("Error creating tab:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to create tab"));
+    return ApiError(res, "Failed to create tab", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

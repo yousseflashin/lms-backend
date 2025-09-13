@@ -1,3 +1,4 @@
+// controllers/tabs/updateTab.js
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_400_BAD_REQUEST,
@@ -12,9 +13,7 @@ const updateTab = async (req, res) => {
     const { title } = req.body;
 
     if (!title) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Title is required"));
+      return ApiError(res, "Title is required", HTTP_400_BAD_REQUEST);
     }
 
     const tab = await prisma.tab.update({
@@ -22,14 +21,10 @@ const updateTab = async (req, res) => {
       data: { title },
     });
 
-    return res
-      .status(200)
-      .json(new ApiSuccess("Tab updated successfully", tab));
+    return ApiSuccess(res, tab, "Tab updated successfully");
   } catch (err) {
     logger.error("Error updating tab:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to update tab"));
+    return ApiError(res, "Failed to update tab", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

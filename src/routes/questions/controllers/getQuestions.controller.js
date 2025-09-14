@@ -12,9 +12,7 @@ const getQuestions = async (req, res) => {
   try {
     const { assessmentId } = req.query;
     if (!assessmentId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("assessmentId is required"));
+      return ApiError(res, "assessmentId is required", HTTP_400_BAD_REQUEST);
     }
 
     const questions = await prisma.question.findMany({
@@ -23,14 +21,10 @@ const getQuestions = async (req, res) => {
       orderBy: { order: "asc" },
     });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Questions retrieved", questions));
+    return ApiSuccess(res, questions, "Questions retrieved", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Get Questions Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to get questions"));
+    return ApiError(res, "Failed to get questions", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

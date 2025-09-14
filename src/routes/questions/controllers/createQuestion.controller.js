@@ -8,44 +8,59 @@ const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 const path = require("path");
 const fs = require("fs/promises");
-const { getImageFolder } = require("../../../utils/storageCreation"); // <- uses updated getImageFolder
+const { getImageFolder } = require("../../../utils/storageCreation");
 
 const createQuestion = async (req, res) => {
   try {
-    const { assessmentId, text, order, scoreValue = 1, options } = req.body;
+    const { assessmentId, text, order, scoreValue = 1 } = req.body;
+
     if (!assessmentId || !text) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("assessmentId and text are required"));
+      return ApiError(res, "assessmentId and text are required", HTTP_400_BAD_REQUEST);
     }
 
-    // verify assessment exists
-    const assessment = await prisma.assessment.findUnique({ where: { assessment_id: assessmentId } });
+    // Parse options if provided as JSON string
+    let parsedOptions = [];
+    if (req.body.options) {
+      try {
+        parsedOptions = JSON.parse(req.body.options);
+      } catch (err) {
+        logger.warn("Invalid JSON for options field");
+        return ApiError(res, "Invalid options format", HTTP_400_BAD_REQUEST);
+      }
+    }
+
+    // Verify assessment exists
+    const assessment = await prisma.assessment.findUnique({
+      where: { assessment_id: assessmentId },
+    });
     if (!assessment) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Assessment not found"));
+      return ApiError(res, "Assessment not found", HTTP_400_BAD_REQUEST);
     }
 
-    // create question first (no image yet)
+    // Create question (without image first)
     let question = await prisma.question.create({
       data: {
         assessmentId,
         text,
-        order,
-        scoreValue,
-        options: options && Array.isArray(options) ? {
-          create: options.map((o) => ({ text: o.text, isCorrect: !!o.isCorrect })),
-        } : undefined,
+        order: order ? Number(order) : null,
+        scoreValue: Number(scoreValue) || 1,
+        options:
+          parsedOptions.length > 0
+            ? {
+              create: parsedOptions.map((o) => ({
+                text: o.text,
+                isCorrect: !!o.isCorrect,
+              })),
+            }
+            : undefined,
       },
       include: { options: true },
     });
 
-    // If file uploaded, move it into the question image folder and update the question.imageUrl
+    // If image is uploaded
     if (req.file) {
       try {
-        // note: getImageFolder accepts params object now
-        const { absolutePath, relativePath } = await getImageFolder('question', {
+        const { absolutePath, relativePath } = await getImageFolder("question", {
           assessmentsId: assessmentId,
           questionId: question.question_id,
         });
@@ -62,18 +77,14 @@ const createQuestion = async (req, res) => {
         });
       } catch (err) {
         logger.error(`Question image move error: ${err.message}`);
-        // don't fail the whole request for move error; question is already created
+        // Don’t fail completely if only image move fails
       }
     }
 
-    return res
-      .status(HTTP_201_CREATED)
-      .json(new ApiSuccess("Question created", question));
+    return ApiSuccess(res, question, "Question created successfully", HTTP_201_CREATED);
   } catch (err) {
     logger.error("Create Question Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to create question"));
+    return ApiError(res, "Failed to create question", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

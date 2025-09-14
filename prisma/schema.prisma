@@ -72,7 +72,7 @@ model User {
   studentPhone String   @unique
   parentPhone  String?
   gender       String   @default("UNKNOWN")
-  gradeLevel   String   @default("1")
+  gradeLevel   Int      @default(1)
   role         Role     @default(STUDENT)
   avatarUrl    String?
   isActive     Boolean  @default(true)
@@ -238,13 +238,14 @@ model Question {
 }
 
 model Option {
-  option_id  String  @id @default(uuid())
+  option_id  String   @id @default(uuid())
   questionId String
-  text       String
-  isCorrect  Boolean @default(false)
-
-  question Question @relation(fields: [questionId], references: [question_id])
-  answers  Answer[]
+  text       String?
+  isCorrect  Boolean  @default(false)
+  imageUrl   String?
+  createdAt  DateTime @default(now())
+  question   Question @relation(fields: [questionId], references: [question_id])
+  answers    Answer[]
 }
 
 model Answer {

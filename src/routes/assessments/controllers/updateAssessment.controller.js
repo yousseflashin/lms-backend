@@ -13,9 +13,7 @@ const updateAssessment = async (req, res) => {
     const { assessmentId, title, type, isImmediateFeedback } = req.body;
 
     if (!assessmentId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("assessmentId is required"));
+      return ApiError(res, "assessmentId is required", HTTP_400_BAD_REQUEST);
     }
 
     const updated = await prisma.assessment.update({
@@ -23,14 +21,10 @@ const updateAssessment = async (req, res) => {
       data: { title, type, isImmediateFeedback },
     });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Assessment updated", updated));
+    return ApiSuccess(res, updated, "Assessment updated", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Update Assessment Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to update assessment"));
+    return ApiError(res, "Failed to update assessment", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

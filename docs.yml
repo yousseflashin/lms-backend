@@ -399,8 +399,6 @@ paths:
 
   /api/year/ed-years:
     get:
-      security:
-        - BearerAuth: []
       summary: Get all educational years
       description: |
         Retrieves a paginated list of educational years with filtering and sorting options.
@@ -1429,37 +1427,25 @@ paths:
             schema:
               type: object
               required:
+                - type
                 - title
-                - description
-                - tabId
-                - questions
               properties:
+                type:
+                  type: string
+                  enum: [TEST, EXAM, QUIZ]
+                  description: Type of assessment
                 title:
                   type: string
                   description: Title of the assessment
-                description:
-                  type: string
-                  description: Detailed description of the assessment
-                tabId:
-                  type: string
-                  description: ID of the parent tab
                 subtabId:
                   type: string
-                  description: ID of the parent subtab (if any)
-                questions:
-                  type: array
-                  items:
-                    $ref: '#/components/schemas/AssessmentQuestion'
-                  description: List of questions for the assessment
-                passingScore:
-                  type: number
-                  description: Minimum score required to pass the assessment
-                timeLimit:
-                  type: integer
-                  description: Time limit in minutes (0 for no limit)
-                isActive:
+                  description: Required when type is TEST (attach to content subtab)
+                tabId:
+                  type: string
+                  description: Required when type is EXAM or QUIZ (parent tab id)
+                isImmediateFeedback:
                   type: boolean
-                  description: Whether the assessment is active
+                  description: For EXAM/QUIZ, whether to enable immediate feedback
       responses:
         "201":
           description: Assessment created successfully
@@ -1491,31 +1477,21 @@ paths:
             schema:
               type: object
               required:
-                - id
+                - assessmentId
               properties:
-                id:
+                assessmentId:
                   type: string
                   description: ID of the assessment to update
                 title:
                   type: string
                   description: Updated title of the assessment
-                description:
+                type:
                   type: string
-                  description: Updated description of the assessment
-                questions:
-                  type: array
-                  items:
-                    $ref: '#/components/schemas/AssessmentQuestion'
-                  description: Updated list of questions
-                passingScore:
-                  type: number
-                  description: Updated passing score
-                timeLimit:
-                  type: integer
-                  description: Updated time limit in minutes
-                isActive:
+                  enum: [TEST, EXAM, QUIZ]
+                  description: Updated type of the assessment
+                isImmediateFeedback:
                   type: boolean
-                  description: Whether the assessment is active
+                  description: Updated immediate feedback flag
       responses:
         "200":
           description: Assessment updated successfully
@@ -1549,9 +1525,9 @@ paths:
             schema:
               type: object
               required:
-                - id
+                - assessmentId
               properties:
-                id:
+                assessmentId:
                   type: string
                   description: ID of the assessment to delete
       responses:
@@ -1617,18 +1593,18 @@ paths:
             schema:
               type: object
               required:
-                - assessmentId
-                - answer
+                - questionId
+                - optionId
               properties:
-                assessmentId:
+                questionId:
                   type: string
-                  description: ID of the assessment
-                answer:
+                  description: ID of the question being answered
+                optionId:
                   type: string
-                  description: The answer provided by the user
+                  description: ID of the selected option
       responses:
-        "200":
-          description: Answer submitted successfully
+        "201":
+          description: Answer recorded
           content:
             application/json:
               schema:
@@ -2226,6 +2202,22 @@ paths:
                   type: string
                 text:
                   type: string
+                order:
+                  type: integer
+                  description: Order index for the question (ascending)
+                scoreValue:
+                  type: integer
+                  default: 1
+                  description: Score value for the question
+                options:
+                  type: string
+                  description: >
+                    JSON array of options to create with the question.  
+                    Example:
+                    [
+                      {"text": "Option A", "isCorrect": false},
+                      {"text": "Option B", "isCorrect": true}
+                    ]
                 image:
                   type: string
                   format: binary
@@ -2237,6 +2229,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+
   /api/question/{assessmentId}:
     get:
       summary: List assessment questions
@@ -2256,7 +2249,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-  /api/question/{id}:
+
+  /api/question/{questionId}:
     patch:
       summary: Update question (Admin only)
       tags: [Questions]
@@ -2264,7 +2258,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: questionId
           required: true
           schema:
             type: string
@@ -2274,6 +2268,30 @@ paths:
           multipart/form-data:
             schema:
               type: object
+              properties:
+                text:
+                  type: string
+                  description: Question text (optional)
+                order:
+                  type: integer
+                  description: Display order (optional)
+                scoreValue:
+                  type: integer
+                  description: Score value (optional)
+                options:
+                  type: string
+                  description: >
+                    JSON array of options to add/update/delete.
+                    Example:
+                    [
+                      {"text": "bad", "isCorrect": true},
+                      {"text": "good", "isCorrect": false},
+                      {"optionId": "abc-123", "_delete": true}
+                    ]
+                image:
+                  type: string
+                  format: binary
+                  description: Question image (optional)
       responses:
         "200":
           description: Question updated
@@ -2281,6 +2299,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+   
+
     delete:
       summary: Delete question (Admin only)
       tags: [Questions]
@@ -2288,7 +2308,7 @@ paths:
         - BearerAuth: []
       parameters:
         - in: path
-          name: id
+          name: questionId
           required: true
           schema:
             type: string
@@ -2449,27 +2469,6 @@ paths:
                   type: string
                   example: "Payment verified"
                   description: Optional note by approver
-                transaction:
-                  type: object
-                  description: Optional transaction details
-                  properties:
-                    code:
-                      type: string
-                      example: "TXN-98765"
-                    amountCents:
-                      type: integer
-                      example: 150000
-                    currency:
-                      type: string
-                      example: "EGP"
-                    success:
-                      type: boolean
-                      example: true
-                    rawResponse:
-                      type: object
-                      example:
-                        provider: "Stripe"
-                        responseId: "resp_12345"
               required:
                 - orderId
                 - status

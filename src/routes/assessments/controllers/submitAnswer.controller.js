@@ -22,28 +22,20 @@ const submitAnswer = async (req, res) => {
     const { questionId, optionId } = req.body;
 
     if (!userId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Authentication required"));
+      return ApiError(res, "Authentication required", HTTP_400_BAD_REQUEST);
     }
     if (!questionId || !optionId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("questionId and optionId are required"));
+      return ApiError(res, "questionId and optionId are required", HTTP_400_BAD_REQUEST);
     }
 
     const question = await prisma.question.findUnique({ where: { question_id: questionId } });
     if (!question) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Question not found"));
+      return ApiError(res, "Question not found", HTTP_400_BAD_REQUEST);
     }
 
     const option = await prisma.option.findUnique({ where: { option_id: optionId } });
     if (!option || option.questionId !== question.question_id) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Option not found for the provided question"));
+      return ApiError(res, "Option not found for the provided question", HTTP_400_BAD_REQUEST);
     }
 
     const isCorrect = option.isCorrect;
@@ -58,14 +50,10 @@ const submitAnswer = async (req, res) => {
     });
 
     // Return immediate feedback for frontend
-    return res
-      .status(HTTP_201_CREATED)
-      .json(new ApiSuccess("Answer recorded", { answer, isCorrect }));
+    return ApiSuccess(res, { answer, isCorrect }, "Answer recorded", HTTP_201_CREATED);
   } catch (err) {
     logger.error("Submit Answer Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to submit answer"));
+    return ApiError(res, "Failed to submit answer", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

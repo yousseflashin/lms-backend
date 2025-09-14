@@ -22,14 +22,10 @@ const completeAssessment = async (req, res) => {
     const { assessmentId } = req.body;
 
     if (!userId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Authentication required"));
+      return ApiError(res, "Authentication required", HTTP_400_BAD_REQUEST);
     }
     if (!assessmentId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("assessmentId is required"));
+      return ApiError(res, "assessmentId is required", HTTP_400_BAD_REQUEST);
     }
 
     // load assessment questions
@@ -39,9 +35,7 @@ const completeAssessment = async (req, res) => {
     });
 
     if (!questions.length) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("No questions found for this assessment"));
+      return ApiError(res, "No questions found for this assessment", HTTP_400_BAD_REQUEST);
     }
 
     const questionIds = questions.map((q) => q.question_id);
@@ -97,14 +91,10 @@ const completeAssessment = async (req, res) => {
       });
     }
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Assessment completed", { result, scoreObtained, maxScore }));
+    return ApiSuccess(res, { result, scoreObtained, maxScore }, "Assessment completed", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Complete Assessment Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to complete assessment"));
+    return ApiError(res, "Failed to complete assessment", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

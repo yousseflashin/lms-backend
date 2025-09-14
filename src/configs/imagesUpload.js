@@ -4,19 +4,6 @@ const { ensureDir } = require("../utils/storageCreation"); // your folder logic
 const { generateImageFilename } = require("../utils/fileNamingUtils"); // your naming logic
 
 const storage = multer.diskStorage({
-  destination: async function (req, file, cb) {
-    try {
-      const BASE_UPLOAD_DIR = path.join(__dirname, '../../uploads');
-      // Example: type could be 'users', 'recits', or 'lecture'
-      // const type = req.body.type || "users";
-      // const userId = req.body.userId; // must be passed in request
-      // const folderPath = await getImageFolder(type, userId);
-      await ensureDir(path.join(BASE_UPLOAD_DIR, "image-temp"));
-      cb(null, path.join(BASE_UPLOAD_DIR, "image-temp"));
-    } catch (err) {
-      cb(err);
-    }
-  },
   filename: function (req, file, cb) {
     try {
       const filename = generateImageFilename(file.originalname);

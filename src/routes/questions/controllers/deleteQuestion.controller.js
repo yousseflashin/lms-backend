@@ -12,12 +12,10 @@ const { BASE_UPLOAD_DIR } = require("../../../utils/storageCreation");
 
 const deleteQuestion = async (req, res) => {
   try {
-    const { questionId } = req.body;
+    const { questionId } = req.params;
 
     if (!questionId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("questionId is required"));
+      return ApiError(res, "questionId is required", HTTP_400_BAD_REQUEST);
     }
 
     const existing = await prisma.question.findUnique({
@@ -25,25 +23,13 @@ const deleteQuestion = async (req, res) => {
     });
 
     if (!existing) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Question not found"));
+      return ApiError(res, "Question not found", HTTP_400_BAD_REQUEST);
     }
 
     // Delete image file if it exists
-    if (existing.imageUrl) {
-      const absPath = path.join(
-        BASE_UPLOAD_DIR,
-        existing.imageUrl.replace(/^uploads[\\/]/, "")
-      );
-      try {
-        await fs.unlink(absPath);
-        logger.info(`Deleted image file for question ${questionId}`);
-      } catch (err) {
-        logger.warn(
-          `Could not delete image file for question ${questionId}: ${err.message}`
-        );
-      }
+    if (existing.coverPhoto) {
+      const oldPath = path.join(process.cwd(), existing.coverPhoto);
+      fs.unlink(oldPath).catch(() => { });
     }
 
     // Cleanup options and answers
@@ -53,14 +39,10 @@ const deleteQuestion = async (req, res) => {
     // Delete question
     await prisma.question.delete({ where: { question_id: questionId } });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Question deleted"));
+    return ApiSuccess(res, {}, "Question deleted", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Delete Question Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to delete question"));
+    return ApiError(res, "Failed to delete question", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

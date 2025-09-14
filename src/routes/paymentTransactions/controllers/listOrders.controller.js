@@ -35,21 +35,21 @@ const listOrders = async (req, res) => {
     if (userId) filters.user_id = userId; // ✅ match schema
     if (status) filters.status = status;
     if (phoneNumber) {
-      filters.phone_number = { contains: phoneNumber, mode: "insensitive" }; // ✅ match schema
+      filters.phoneNumber = { contains: phoneNumber, mode: "insensitive" }; // ✅ match schema
     }
     if (fullName) {
-      filters.full_name = { contains: fullName, mode: "insensitive" }; // ✅ match schema
+      filters.fullName = { contains: fullName, mode: "insensitive" }; // ✅ match schema
     }
-    if (paymentMethod) filters.payment_method = paymentMethod; // ✅ match schema
+    if (paymentMethod) filters.paymentMethod = paymentMethod; // ✅ match schema
 
     if (minTotal || maxTotal) {
-      filters.total_cents = {}; // ✅ match schema
-      if (minTotal) filters.total_cents.gte = parseInt(minTotal, 10);
-      if (maxTotal) filters.total_cents.lte = parseInt(maxTotal, 10);
+      filters.totalCents = {}; // ✅ match schema
+      if (minTotal) filters.totalCents.gte = parseInt(minTotal, 10);
+      if (maxTotal) filters.totalCents.lte = parseInt(maxTotal, 10);
     }
 
     if (startDate || endDate) {
-      filters.created_at = {}; // ✅ match schema
+      filters.createdAt = {}; // ✅ match schema
       if (startDate) {
         const fromDate = new Date(startDate);
         if (isNaN(fromDate)) {
@@ -62,7 +62,7 @@ const listOrders = async (req, res) => {
         if (isNaN(toDate)) {
           return ApiError(res, "Invalid endDate format", HTTP_400_BAD_REQUEST);
         }
-        filters.created_at.lte = toDate;
+        filters.createdAt.lte = toDate;
       }
     }
 
@@ -72,10 +72,10 @@ const listOrders = async (req, res) => {
         where: filters,
         skip: (pageNumber - 1) * pageSize,
         take: pageSize,
-        orderBy: { created_at: "desc" }, // ✅ match schema
+        orderBy: { createdAt: "desc" }, // ✅ match schema
         include: {
           user: true, // ✅ relation is correct, Prisma auto maps user_id → user
-          order_items: true, // ✅ match schema
+          orderItems: true, // ✅ match schema
           transaction: true,
         },
       }),

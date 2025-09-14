@@ -10,23 +10,53 @@ const fs = require("fs/promises");
 const path = require("path");
 const { getImageFolder } = require("../../../utils/storageCreation");
 
+// --------- Helper functions ---------
+const getCurrentYear = () => {
+  const startYear = 1743;
+  const today = new Date();
+  const sep11 = new Date(today.getFullYear(), 8, 11); // Sept 11
+  let year = startYear + (today.getFullYear() - 2025);
+  if (today >= sep11) year += 1;
+  return year;
+};
+
+const generateUsableOrderId = async (userGrade) => {
+  const year = getCurrentYear();
+
+  const lastOrder = await prisma.order.findFirst({
+    where: { usableOrderId: { contains: `${year}-${userGrade}-` } },
+    orderBy: { createdAt: "desc" },
+  });
+
+  let counter = 1;
+  if (lastOrder && lastOrder.usableOrderId) {
+    const match = lastOrder.usableOrderId.match(/-(\d+)$/);
+    if (match) counter = parseInt(match[1]) + 1;
+  }
+
+  const counterStr = counter.toString().padStart(5, "0");
+  return `${year}-${userGrade}-${counterStr}`;
+};
+
+const generateReciteIdForOrder = (firstName, grade) => {
+  return `recite-${firstName}-${grade}-${new Date().getFullYear()}`;
+};
+
+// --------- Controller ---------
 const checkoutController = async (req, res) => {
   try {
-    const userId = req.user.user_id; // ✅ correct schema
-    const {
-      fullName,
-      phoneNumber,
-      parentPhoneNumber,
-      deliveryAddress,
-      paymentMethod,
-    } = req.body;
+    const userId = req.user.user_id;
+    const { fullName, phoneNumber, parentPhoneNumber, deliveryAddress, paymentMethod } = req.body;
 
-    // Fetch cart items
+    // Fetch user info
+    const user = await prisma.user.findUnique({ where: { user_id: userId } });
+    if (!user) return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
+
+    // Fetch cart with items
     const cart = await prisma.cart.findUnique({
-      where: { userId }, // ✅ userId is unique in schema
+      where: { userId },
       include: { items: true },
     });
-
     if (!cart || cart.items.length === 0) {
       return ApiError(res, "Cart is empty.", HTTP_400_BAD_REQUEST);
     }
@@ -37,13 +67,13 @@ const checkoutController = async (req, res) => {
       0
     );
 
+    // --------- Handle receipt upload ---------
     let paymentReceiptPath = null;
-
-    // Handle receipt file if uploaded
     if (req.file) {
       try {
         const type = "receipts";
         const { absolutePath, relativePath } = await getImageFolder(type, userId);
+
         const finalAbsolute = path.join(absolutePath, req.file.filename);
         const finalRelative = path.join(relativePath, req.file.filename);
 
@@ -51,15 +81,15 @@ const checkoutController = async (req, res) => {
         paymentReceiptPath = finalRelative;
       } catch (err) {
         logger.error(`Receipt move error for user ${userId}: ${err.message}`);
-        return ApiError(
-          res,
-          "Failed to save payment receipt.",
-          HTTP_500_INTERNAL_SERVER_ERROR
-        );
+        return ApiError(res, "Failed to save payment receipt.", HTTP_500_INTERNAL_SERVER_ERROR);
       }
     }
 
-    // Create order with all info
+    // Generate IDs
+    const usableOrderId = await generateUsableOrderId(user.gradeLevel);
+    const orderReciteId = generateReciteIdForOrder(user.firstName, user.gradeLevel);
+
+    // --------- Create order ---------
     const order = await prisma.order.create({
       data: {
         userId,
@@ -70,6 +100,8 @@ const checkoutController = async (req, res) => {
         deliveryAddress,
         paymentMethod,
         paymentReceipt: paymentReceiptPath,
+        usableOrderId,
+        reciteId: orderReciteId, // ✅ required field now handled
         status: "PENDING",
         orderItems: {
           create: cart.items.map((item) => ({
@@ -81,30 +113,23 @@ const checkoutController = async (req, res) => {
           })),
         },
       },
-      include: { orderItems: true }, // ✅ fetch back orderItems so we can use them
+      include: { orderItems: true },
     });
 
-    // Handle enrollments for LECTURE items
+    // --------- Enrollments for LECTURE items ---------
     for (const item of order.orderItems) {
       if (item.productType === "LECTURE") {
         for (let i = 0; i < item.quantity; i++) {
           try {
-            // Use upsert to update status if enrollment exists or create if not
             await prisma.enrollment.upsert({
               where: {
-                userId_lectureId: {
-                  userId,
-                  lectureId: item.productId,
-                },
+                userId_lectureId: { userId, lectureId: item.productId },
               },
-              update: {
-                status: "PENDING",
-                orderItemId: item.id, // ✅ link to latest order item
-              },
+              update: { status: "PENDING", orderItemId: item.order_item_id },
               create: {
                 userId,
                 lectureId: item.productId,
-                orderItemId: item.id,
+                orderItemId: item.order_item_id,
                 status: "PENDING",
               },
             });
@@ -117,17 +142,10 @@ const checkoutController = async (req, res) => {
       }
     }
 
-    // Clear the cart
-    await prisma.cartItem.deleteMany({
-      where: { cartId: cart.cart_id }, // ✅ correct PK
-    });
+    // --------- Clear cart ---------
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.cart_id } });
 
-    return ApiSuccess(
-      res,
-      { order },
-      "Checkout completed. Order created.",
-      HTTP_200_SUCCESS
-    );
+    return ApiSuccess(res, { order }, "Checkout completed. Order created.", HTTP_200_SUCCESS);
   } catch (error) {
     logger.error(`Checkout error: ${error.message}`);
     return ApiError(res, "Failed to complete checkout.", HTTP_500_INTERNAL_SERVER_ERROR);

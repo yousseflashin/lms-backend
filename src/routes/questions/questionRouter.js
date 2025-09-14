@@ -19,11 +19,11 @@ questionsRouter.post(
 );
 questionsRouter.get("/:assessmentId", isAuthenticated, getQuestions);
 questionsRouter.patch(
-  "/:id",
+  "/:questionId",
   isAdmin,
   uploadHandling(upload.single("image")),
   updateQuestion
 );
-questionsRouter.delete("/:id", isAdmin, deleteQuestion);
+questionsRouter.delete("/:questionId", isAdmin, deleteQuestion);
 
 module.exports = questionsRouter;

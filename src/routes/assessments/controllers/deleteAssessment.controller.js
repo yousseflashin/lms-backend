@@ -13,9 +13,7 @@ const deleteAssessment = async (req, res) => {
     const { assessmentId } = req.body;
 
     if (!assessmentId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("assessmentId is required"));
+      return ApiError(res, "assessmentId is required", HTTP_400_BAD_REQUEST);
     }
 
     // Cleanup relations
@@ -30,14 +28,10 @@ const deleteAssessment = async (req, res) => {
 
     await prisma.assessment.delete({ where: { assessment_id: assessmentId } });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Assessment deleted"));
+    return ApiSuccess(res, {}, "Assessment deleted", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Delete Assessment Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to delete assessment"));
+    return ApiError(res, "Failed to delete assessment", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

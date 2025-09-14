@@ -36,9 +36,9 @@ const createTab = async (req, res) => {
 
       await prisma.subtab.createMany({
         data: [
-          { tab_id: tab.tab_id, title: firstTitle, role: "CONTENT" },
-          { tab_id: tab.tab_id, title: secondTitle, role: "ANSWERS" },
-          { tab_id: tab.tab_id, title: thirdTitle, role: "SOLUTION_VIDEO" },
+          { Tab_id: tab.tab_id, title: firstTitle, role: "CONTENT" },
+          { Tab_id: tab.tab_id, title: secondTitle, role: "ANSWERS" },
+          { Tab_id: tab.tab_id, title: thirdTitle, role: "SOLUTION_VIDEO" },
         ],
       });
     }

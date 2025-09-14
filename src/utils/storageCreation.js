@@ -23,6 +23,7 @@ const FOLDER_STRUCTURE = {
     lectureCover: ['images', 'lecturecover', ':lectureTitle', ':lectureId', 'cover'],
     chapterCover: ['images', 'chaptercover', ':chapterTitle', ':chapterId', 'cover'],
     question: ['images', ':assessmentsId', 'questions', ':questionId'],
+    option: ['images', ':assessmentsId', 'questions', ':questionId', 'options', ':optionId'],
   }
 };
 

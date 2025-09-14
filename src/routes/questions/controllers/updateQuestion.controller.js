@@ -8,16 +8,15 @@ const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 const path = require("path");
 const fs = require("fs/promises");
-const { getImageFolder, BASE_UPLOAD_DIR } = require("../../../utils/storageCreation");
+const { getImageFolder } = require("../../../utils/storageCreation");
 
 const updateQuestion = async (req, res) => {
   try {
-    const { questionId, text, order, scoreValue, options } = req.body;
+    const { questionId } = req.params;
+    const { text, order, scoreValue } = req.body;
 
     if (!questionId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("questionId is required"));
+      return ApiError(res, "questionId is required", HTTP_400_BAD_REQUEST);
     }
 
     const existing = await prisma.question.findUnique({
@@ -25,31 +24,30 @@ const updateQuestion = async (req, res) => {
       include: { options: true },
     });
     if (!existing) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Question not found"));
+      return ApiError(res, "Question not found", HTTP_400_BAD_REQUEST);
     }
+
+    // Build update data dynamically
+    let updateData = {};
+    if (text !== undefined && text !== "") updateData.text = text;
+    if (order !== undefined && order !== "") updateData.order = Number(order);
+    if (scoreValue !== undefined && scoreValue !== "")
+      updateData.scoreValue = Number(scoreValue);
 
     let updated = await prisma.question.update({
       where: { question_id: questionId },
-      data: { text, order, scoreValue },
+      data: updateData,
     });
 
     // Handle image replacement
     if (req.file) {
       try {
-        // delete old image if present
         if (existing.imageUrl) {
-          const oldRelative = existing.imageUrl.replace(/^uploads[\\/]/, "");
-          const oldAbs = path.join(BASE_UPLOAD_DIR, oldRelative);
-          try {
-            await fs.unlink(oldAbs);
-          } catch (e) {
-            // ignore failure to delete old file
-          }
+          const oldPath = path.join(process.cwd(), existing.imageUrl);
+          fs.unlink(oldPath).catch(() => { });
         }
 
-        const { absolutePath, relativePath } = await getImageFolder('question', {
+        const { absolutePath, relativePath } = await getImageFolder("question", {
           assessmentsId: existing.assessmentId,
           questionId: existing.question_id,
         });
@@ -68,24 +66,41 @@ const updateQuestion = async (req, res) => {
       }
     }
 
-    // Handle options array
-    if (options && Array.isArray(options)) {
-      for (const opt of options) {
+    // Handle options JSON string
+    let parsedOptions = [];
+    if (req.body.options) {
+      try {
+        parsedOptions = JSON.parse(req.body.options);
+      } catch (err) {
+        logger.warn("Invalid JSON in options field");
+      }
+    }
+
+    if (parsedOptions && Array.isArray(parsedOptions)) {
+      for (const opt of parsedOptions) {
         if (opt._delete && opt.optionId) {
           await prisma.option.delete({ where: { option_id: opt.optionId } });
         } else if (opt.optionId) {
-          await prisma.option.update({
-            where: { option_id: opt.optionId },
-            data: { text: opt.text, isCorrect: opt.isCorrect },
-          });
+          let optionUpdate = {};
+          if (opt.text !== undefined && opt.text !== "") optionUpdate.text = opt.text;
+          if (opt.isCorrect !== undefined) optionUpdate.isCorrect = !!opt.isCorrect;
+
+          if (Object.keys(optionUpdate).length > 0) {
+            await prisma.option.update({
+              where: { option_id: opt.optionId },
+              data: optionUpdate,
+            });
+          }
         } else {
-          await prisma.option.create({
-            data: {
-              questionId,
-              text: opt.text,
-              isCorrect: !!opt.isCorrect,
-            },
-          });
+          if (opt.text) {
+            await prisma.option.create({
+              data: {
+                questionId,
+                text: opt.text,
+                isCorrect: !!opt.isCorrect,
+              },
+            });
+          }
         }
       }
     }
@@ -95,14 +110,10 @@ const updateQuestion = async (req, res) => {
       include: { options: true },
     });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Question updated", fresh));
+    return ApiSuccess(res, fresh, "Question updated", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Update Question Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to update question"));
+    return ApiError(res, "Failed to update question", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

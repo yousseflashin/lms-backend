@@ -57,7 +57,7 @@ const listEnrollments = async (req, res) => {
     // ---- FILTERS ----
     const filters = {};
     if (enrollment_id) filters.enrollment_id = Number(enrollment_id);
-    if (user_id) filters.user_id = user_id;
+    if (user_id) filters.userId = user_id;
     if (lecture_id) filters.lecture_id = Number(lecture_id);
     if (status) filters.status = status;
 

@@ -13,9 +13,7 @@ const getAssessments = async (req, res) => {
     const { tabId, subtabId } = req.query;
 
     if (!tabId && !subtabId) {
-      return res
-        .status(HTTP_400_BAD_REQUEST)
-        .json(new ApiError("Provide tabId or subtabId"));
+      return ApiError(res, "Provide tabId or subtabId", HTTP_400_BAD_REQUEST);
     }
 
     const assessments = await prisma.assessment.findMany({
@@ -23,14 +21,10 @@ const getAssessments = async (req, res) => {
       include: { questions: { include: { options: true } } },
     });
 
-    return res
-      .status(HTTP_200_SUCCESS)
-      .json(new ApiSuccess("Assessments retrieved", assessments));
+    return ApiSuccess(res, assessments, "Assessments retrieved", HTTP_200_SUCCESS);
   } catch (err) {
     logger.error("Get Assessments Error:", err);
-    return res
-      .status(HTTP_500_INTERNAL_SERVER_ERROR)
-      .json(new ApiError("Failed to get assessments"));
+    return ApiError(res, "Failed to get assessments", HTTP_500_INTERNAL_SERVER_ERROR);
   }
 };
 

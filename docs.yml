@@ -468,38 +468,6 @@ paths:
             default: asc
           description: Sort order
       responses:
-        "200":
-          description: Educational years retrieved successfully
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessResponse"
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/EducationalYear"
-                      pagination:
-                        type: object
-                        properties:
-                          total:
-                            type: integer
-                            description: Total number of items
-                            example: 5
-                          page:
-                            type: integer
-                            description: Current page number
-                            example: 1
-                          limit:
-                            type: integer
-                            description: Number of items per page
-                            example: 20
-                          totalPages:
-                            type: integer
-                            description: Total number of pages
-                            example: 1
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2507,6 +2475,33 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    # ===== EDUCATIONAL YEAR SCHEMA =====
+    EducationalYear:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "ed-year-123"
+        title:
+          type: string
+          example: "Third Secondary"
+        grade:
+          type: integer
+          example: 12
+        courseId:
+          type: string
+          example: "course-123"
+        status:
+          type: string
+          enum: ["active", "inactive"]
+          example: "active"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
     # ===== CART SCHEMAS =====
     Cart:
       type: object

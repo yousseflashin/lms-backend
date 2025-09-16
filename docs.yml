@@ -2475,6 +2475,98 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    # ===== CHAPTER SCHEMA =====
+    Chapter:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "chapter-id-123"
+        courseId:
+          type: string
+          example: "course-id-123"
+        title:
+          type: string
+          example: "Introduction to Alkanes"
+        order:
+          type: integer
+          example: 1
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        course:
+          $ref: "#/components/schemas/Course"
+        lectures:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lecture"
+
+    # ===== COURSE SCHEMA =====
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "course-123"
+          description: Unique identifier for the course
+        title:
+          type: string
+          example: "Introduction to Chemistry"
+          description: Title of the course
+        description:
+          type: string
+          example: "A comprehensive introduction to chemistry"
+          description: Detailed description of the course
+        price:
+          type: number
+          format: float
+          example: 99.99
+          description: Price of the course
+        isPublished:
+          type: boolean
+          example: true
+          description: Whether the course is published and visible to students
+        createdAt:
+          type: string
+          format: date-time
+          example: "2023-01-01T00:00:00Z"
+          description: When the course was created
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2023-01-01T00:00:00Z"
+          description: When the course was last updated
+        yearId:
+          type: string
+          example: "year-123"
+          description: ID of the educational year this course belongs to
+        thumbnailUrl:
+          type: string
+          format: uri
+          example: "https://example.com/thumbnails/chem101.jpg"
+          description: URL to the course thumbnail image
+        isEnrolled:
+          type: boolean
+          example: true
+          description: Whether the current user is enrolled in this course
+        progress:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          example: 42.5
+          description: User's progress in the course as a percentage
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/Chapter'
+          description: List of chapters in this course
+        
     # ===== EDUCATIONAL YEAR SCHEMA =====
     EducationalYear:
       type: object
@@ -3078,33 +3170,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Course"
-
-    Course:
-      type: object
-      properties:
-        id:
-          type: string
-          example: "course-id-123"
-        yearId:
-          type: string
-          example: "year-id-123"
-        title:
-          type: string
-          example: "Organic Chemistry"
-        description:
-          type: string
-          example: "Introduction to organic chemistry concepts"
         mentorId:
           type: string
           example: "mentor-id-123"
-        createdAt:
-          type: string
-          format: date-time
-          example: "2024-01-15T10:30:00Z"
-        updatedAt:
-          type: string
-          format: date-time
-          example: "2024-01-15T10:30:00Z"
         year:
           $ref: "#/components/schemas/EducationalYear"
         mentor:
@@ -3113,36 +3181,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Chapter"
-
-    Chapter:
-      type: object
-      properties:
-        id:
-          type: string
-          example: "chapter-id-123"
-        courseId:
-          type: string
-          example: "course-id-123"
-        title:
-          type: string
-          example: "Introduction to Alkanes"
-        order:
-          type: integer
-          example: 1
-        createdAt:
-          type: string
-          format: date-time
-          example: "2024-01-15T10:30:00Z"
-        updatedAt:
-          type: string
-          format: date-time
-          example: "2024-01-15T10:30:00Z"
-        course:
-          $ref: "#/components/schemas/Course"
-        lectures:
-          type: array
-          items:
-            $ref: "#/components/schemas/Lecture"
 
     LectureEnrollment:
       type: object

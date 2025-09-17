@@ -15,7 +15,7 @@ const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
 const isAuthenticated = require("../middlewares/isAuthenticated");
-const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3001;
+const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3006;
 
 // ---- middlewares ----
 app.use((req, res, next) => {
@@ -49,7 +49,6 @@ app.use(mainRouter);
 const uploadDir = path.join(__dirname, "../../uploads");
 app.use(
   "/uploads",
-  isAuthenticated,
   isEnrolled,
   express.static(uploadDir, {
     setHeaders: (res, filePath) => {

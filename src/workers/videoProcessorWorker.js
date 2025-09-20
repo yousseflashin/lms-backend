@@ -1,18 +1,18 @@
-// workers/videoProcessorWorker.js
 const logger = require('../configs/logger');
 const path = require('path');
+const fs = require('fs/promises');
 const { transcodeToHlsProgressive } = require('../service/videoProcessing/ffmpegTranscoder');
 const {
   consumeVideoJobs,
   sendVideoResult,
   sendVideoFailed,
 } = require('../service/videoProcessing/kafkaClient');
+const { getVideoRawFolder } = require('../utils/storageCreation');
 
 async function startWorker() {
   logger.info('Video processor worker started, waiting for messages...');
 
   await consumeVideoJobs(async (payload) => {
-    // Run each job in its own async task so jobs don’t block each other
     (async () => {
       logger.info(`Received job: ${JSON.stringify(payload)}`);
 
@@ -30,10 +30,10 @@ async function startWorker() {
           lectureTitle: payload.lectureTitle,
           lectureId: payload.lectureId,
           tabTitle: payload.tabTitle,
-          subTabTitle: payload.subTabTitle
+          subTabTitle: payload.subTabTitle,
         };
 
-        // ✅ Transcoding (runs in parallel with other jobs)
+        // ✅ Transcoding to HLS
         const masterPath = await transcodeToHlsProgressive(inputPath, meta);
 
         const uploadsRoot = path.join(__dirname, '../uploads');
@@ -47,10 +47,20 @@ async function startWorker() {
           courseTitle: payload.courseTitle,
           lectureId: payload.lectureId,
           tabTitle: payload.tabTitle,
-          subTabTitle: payload.subTabTitle
+          subTabTitle: payload.subTabTitle,
         });
 
         logger.info(`Published video.processed for ${masterPath}`);
+
+        // ✅ Delete RAW folder after successful processing
+        try {
+          const rawFolder = await getVideoRawFolder(meta);
+          await fs.rm(rawFolder.absolutePath, { recursive: true, force: true });
+          logger.info(`Deleted RAW folder: ${rawFolder.absolutePath}`);
+        } catch (cleanupErr) {
+          logger.warn(`Could not delete RAW folder: ${cleanupErr.message}`);
+        }
+
       } catch (err) {
         logger.error('Failed to fully process video', err);
 
@@ -60,7 +70,7 @@ async function startWorker() {
           payload,
         });
       }
-    })(); // <-- fire-and-forget async job
+    })();
   });
 }
 

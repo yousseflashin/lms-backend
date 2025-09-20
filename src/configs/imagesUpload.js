@@ -15,12 +15,30 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
+  const allowedTypes = [
+    // Images
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/jpg",
+
+    // Documents
+    "application/pdf",
+
+    // Word
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+
+    // PowerPoint
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ];
+
   if (allowedTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
     const error = new multer.MulterError("INVALID_FILE_TYPE");
-    error.message = "Invalid file type. Only JPG, PNG, and WEBP are allowed.";
+    error.message = "Invalid file type. Only images, PDF, Word, and PowerPoint are allowed.";
     cb(error);
   }
 };

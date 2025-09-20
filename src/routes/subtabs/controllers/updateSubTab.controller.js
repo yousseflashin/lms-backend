@@ -22,33 +22,40 @@ const {
 const updateSubtab = async (req, res) => {
   try {
     const { subtabId } = req.params;
-    logger.info(req.params.subtabId);
     const { text } = req.body;
     const userId = req.user.user_id;
 
-    // Fetch Subtab
+    // --- Fetch Subtab with nested data ---
     const subtab = await prisma.subtab.findUnique({
       where: { subtab_id: subtabId },
       include: {
         Tab: {
           include: {
             lecture: {
-              include: { chapter: { include: { year: { include: { course: true } } } } },
+              include: {
+                chapter: {
+                  include: {
+                    year: { include: { course: true } },
+                  },
+                },
+              },
             },
           },
         },
         attachments: true,
       },
     });
+
     if (!subtab) {
       return ApiError(res, "Subtab not found.", HTTP_400_BAD_REQUEST);
     }
 
     let videoUrl = subtab.videoUrl;
 
-    // Handle Video (check Redis)
+    // --- Handle Video from Redis ---
     const redisKey = `pendingUpload:${userId}:${subtabId}`;
     const uploadDataRaw = await redisClient.get(redisKey);
+
     if (uploadDataRaw) {
       try {
         const { tempFilePath, originalName } = JSON.parse(uploadDataRaw);
@@ -86,6 +93,7 @@ const updateSubtab = async (req, res) => {
           await fs.rename(tempFilePath, destPath);
           videoUrl = path.join(masterURL.relativePath, "master.m3u8");
 
+          // Send job to Kafka
           await sendVideoJob({
             type: "video",
             path: destPath,
@@ -107,26 +115,26 @@ const updateSubtab = async (req, res) => {
       }
     }
 
-    // Handle Attachments (via Multer)
+    // --- Handle Attachments (Multer) ---
     const newAttachments = [];
     if (req.files?.attachments?.length) {
       const lecture = subtab.Tab.lecture;
-      const yearTitle = sanitizeName(lecture.chapter.course.year.title);
-      const courseTitle = sanitizeName(lecture.chapter.course.title);
+      const yearTitle = sanitizeName(lecture.chapter.year.title);
+      const courseTitle = sanitizeName(lecture.chapter.year.course.title);
       const lectureTitle = sanitizeName(lecture.title);
       const tabTitle = sanitizeName(subtab.Tab.title);
       const subTabTitle = sanitizeName(subtab.title);
 
       for (const file of req.files.attachments) {
-        const type = file.mimetype.includes("pdf") ? "PDF" : "SLIDE";
-        const folder = await getAttachmentFolder(type.toLowerCase(), {
-          yearTitle,
-          courseTitle,
-          lectureTitle,
-          lectureId: lecture.lecture_id,
-          tabTitle,
-          subTabTitle,
-        });
+        let type = "OTHER"; // default
+        if (file.mimetype.includes("pdf")) type = "PDF";
+        else if (file.mimetype.includes("ppt") || file.mimetype.includes("presentation"))
+          type = "SLIDE";
+
+        const folder = await getAttachmentFolder(
+          type.toLowerCase(), // → pdf | slides | other
+          { yearTitle, courseTitle, lectureTitle, lectureId: lecture.lecture_id, tabTitle, subTabTitle }
+        );
 
         const destPath = path.join(folder.absolutePath, file.originalname);
         await fs.rename(file.path, destPath);
@@ -140,7 +148,7 @@ const updateSubtab = async (req, res) => {
       }
     }
 
-    // Update Subtab
+    // --- Update Subtab ---
     const updated = await prisma.subtab.update({
       where: { subtab_id: subtabId },
       data: {
@@ -149,7 +157,7 @@ const updateSubtab = async (req, res) => {
         updatedAt: new Date(),
         ...(newAttachments.length && {
           attachments: {
-            deleteMany: {}, // replace old attachments
+            deleteMany: {}, // replace all old with new
             create: newAttachments,
           },
         }),

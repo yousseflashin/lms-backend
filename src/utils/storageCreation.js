@@ -15,6 +15,7 @@ const FOLDER_STRUCTURE = {
     attachments: {
       pdf: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'attachments', 'pdf'],
       slides: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'attachments', 'slides'],
+      other: ['video-attachment', ':yearTitle', ':courseTitle', ':lectureTitle', ':lectureId', ':tabTitle', ':subTabTitle', 'attachments', 'other']
     },
   },
   images: {

@@ -2198,14 +2198,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /api/question/{assessmentId}:
+  /api/question/:
     get:
       summary: List assessment questions
       tags: [Questions]
       security:
         - BearerAuth: []
       parameters:
-        - in: path
+        - in: query
           name: assessmentId
           required: true
           schema:

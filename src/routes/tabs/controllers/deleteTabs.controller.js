@@ -10,7 +10,9 @@ const deleteTab = async (req, res) => {
   try {
     const { tabId } = req.params;
 
+    await prisma.subtab.deleteMany({ where: { Tab_id: tabId } });
     await prisma.tab.delete({ where: { tab_id: tabId } });
+
 
     return ApiSuccess(res, {}, "Tab deleted successfully");
   } catch (err) {

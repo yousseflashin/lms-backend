@@ -17,7 +17,7 @@ questionsRouter.post(
   uploadHandling(upload.single("image")),
   createQuestion
 );
-questionsRouter.get("/:assessmentId", isAuthenticated, getQuestions);
+questionsRouter.get("/", isAuthenticated, getQuestions);
 questionsRouter.patch(
   "/:questionId",
   isAdmin,

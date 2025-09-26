@@ -40,7 +40,22 @@ enum EnrollmentStatus {
 
 enum AssessmentType {
   EXAM
+  QUIZ
   TEST
+}
+
+enum TimeType {
+  OPEN // No restrictions - can start anytime, no time limit
+  INTERVAL_ONLY // Only available during specific time period, no individual time limit
+  DURATION_ONLY // Has time limit once started, can start anytime
+  INTERVAL_AND_DURATION // Available during time period AND has time limit
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+  CANCELLED
 }
 
 enum productType {
@@ -55,7 +70,7 @@ enum TabType {
 }
 
 enum SubtabRole {
-  CONTENT // Admin adds questions or content
+  CONTENT // Admin adds assessment or content
   ANSWERS // Generated automatically, read-only for users
   SOLUTION_VIDEO // Admin uploads solution videos
 }
@@ -81,17 +96,18 @@ model User {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  courses           Course[]           @relation("MentorCourses")
-  messagesSent      Message[]          @relation("SenderMessages")
-  messagesRecv      Message[]          @relation("RecipientMessages")
-  cart              Cart?
-  orders            Order[]
-  enrollments       Enrollment[]
-  notifications     Notification[]
-  answers           Answer[]
-  assessmentResults AssessmentResult[]
-  Year              Year?              @relation(fields: [Year_id], references: [year_id])
-  Year_id           String?
+  courses            Course[]                @relation("MentorCourses")
+  messagesSent       Message[]               @relation("SenderMessages")
+  messagesRecv       Message[]               @relation("RecipientMessages")
+  cart               Cart?
+  orders             Order[]
+  enrollments        Enrollment[]
+  notifications      Notification[]
+  answers            Answer[]
+  assessmentResults  AssessmentResult[]
+  assessmentSessions UserAssessmentSession[]
+  Year               Year?                   @relation(fields: [Year_id], references: [year_id])
+  Year_id            String?
 
   @@index([studentPhone])
 }
@@ -215,19 +231,28 @@ model Assessment {
   type                AssessmentType
   solutionVideoUrl    String? // only for subtabs
   isImmediateFeedback Boolean        @default(false) // NEW
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  isReady             Boolean        @default(false) // Ready for students (has questions with valid options)
 
-  tab       Tab?               @relation(fields: [tabId], references: [tab_id])
-  subtab    Subtab?            @relation(fields: [subtabId], references: [subtab_id])
+  // Time settings
+  timeType        TimeType  @default(OPEN)
+  startTime       DateTime? // For interval type
+  endTime         DateTime? // For interval type  
+  durationMinutes Int? // For duration_only and interval types
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tab       Tab?                    @relation(fields: [tabId], references: [tab_id])
+  subtab    Subtab?                 @relation(fields: [subtabId], references: [subtab_id])
   questions Question[]
   results   AssessmentResult[]
+  sessions  UserAssessmentSession[]
 }
 
 model Question {
   question_id  String   @id @default(uuid())
   assessmentId String
-  text         String
+  text         String?
   imageUrl     String?
   order        Int?
   scoreValue   Int      @default(1)
@@ -254,26 +279,51 @@ model Answer {
   userId     String
   questionId String
   optionId   String
+  sessionId  String? // Link to assessment session
   isCorrect  Boolean
   createdAt  DateTime @default(now())
 
-  user     User     @relation(fields: [userId], references: [user_id])
-  question Question @relation(fields: [questionId], references: [question_id])
-  option   Option   @relation(fields: [optionId], references: [option_id])
+  user     User                   @relation(fields: [userId], references: [user_id])
+  question Question               @relation(fields: [questionId], references: [question_id])
+  option   Option                 @relation(fields: [optionId], references: [option_id])
+  session  UserAssessmentSession? @relation(fields: [sessionId], references: [session_id])
 }
 
 model AssessmentResult {
   AssessmentResult_id String   @id @default(uuid())
   userId              String
   assessmentId        String
+  sessionId           String?  @unique // Make unique for one-to-one relationship
   scoreObtained       Int
   maxScore            Int
   completedAt         DateTime @default(now())
 
-  user       User       @relation(fields: [userId], references: [user_id])
-  assessment Assessment @relation(fields: [assessmentId], references: [assessment_id])
+  user       User                   @relation(fields: [userId], references: [user_id])
+  assessment Assessment             @relation(fields: [assessmentId], references: [assessment_id])
+  session    UserAssessmentSession? @relation(fields: [sessionId], references: [session_id])
 
   @@unique([userId, assessmentId])
+}
+
+// User Assessment Session tracking
+model UserAssessmentSession {
+  session_id           String        @id @default(uuid())
+  userId               String
+  assessmentId         String
+  startedAt            DateTime      @default(now())
+  submittedAt          DateTime? // When user submitted
+  timeUpAt             DateTime? // When time expires (calculated)
+  status               SessionStatus @default(IN_PROGRESS)
+  totalDurationMinutes Int // Duration assigned when session started (0 = unlimited)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  user       User              @relation(fields: [userId], references: [user_id])
+  assessment Assessment        @relation(fields: [assessmentId], references: [assessment_id])
+  answers    Answer[] // Answers submitted in this session
+  result     AssessmentResult? // Final result when completed
+
+  @@unique([userId, assessmentId, status]) // Prevent multiple active sessions
 }
 
 // ===== Commerce Models (unchanged except relations) =====

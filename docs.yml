@@ -1,16 +1,97 @@
 openapi: 3.0.0
 info:
   title: LMS Chemistry API
-  version: 2.1.0
+  version: 2.3.0
   description: |
-    Comprehensive API for LMS Chemistry platform including:
+    Comprehensive API for LMS Chemistry platform with Clean Assessment Architecture
+    
+    ## 🎯 Clean Assessment Workflow
+    
+    The platform now uses a clean, step-by-step approach for creating assessments:
+    
+    ### 1. Create Empty Assessment
+    ```
+    POST /api/assessments/create
+    {
+      "title": "Chemistry Quiz 1",
+      "tabId": "tab-123",
+      "type": "QUIZ"
+    }
+    → Returns: assessment_id
+    ```
+    
+    ### 2. Create Question (Clean - No Options)
+    ```
+    POST /api/question/create
+    {
+      "assessmentId": "assessment_id_from_step_1",
+      "text": "What is H2O?"
+    }
+    → Returns: question_id
+    ```
+    
+    ### 3. Add Options (Text, Image, or Both)
+    ```
+    POST /api/options/add-option
+    {
+      "questionId": "question_id_from_step_2",
+      "text": "Water"
+    }
+    → Returns: option_id, isCorrect: false
+    
+    POST /api/options/add-option (with image file)
+    Form Data: {
+      "questionId": "question_id_from_step_2",
+      "image": [uploaded file]
+    }
+    → Returns: option_id, isCorrect: false
+    
+    POST /api/options/add-option (with text + image)
+    Form Data: {
+      "questionId": "question_id_from_step_2",
+      "text": "Carbon Dioxide",
+      "image": [uploaded file]
+    }
+    → Returns: option_id, isCorrect: false
+    ```
+    
+    ### 4. Set Correct Option (Smart)
+    ```
+    POST /api/options/set-correct
+    {
+      "optionId": "option_id_for_water",
+      "questionId": "question_id"
+    }
+    → Automatically sets ALL other options to false
+    → Sets specified option to true
+    ```
+    
+    ### 5. Add Time Settings (Optional)
+    ```
+    PATCH /api/assessments/{assessmentId}
+    {
+      "timeType": "DURATION_ONLY", 
+      "durationMinutes": 60
+    }
+    ```
+    
+    ## 📋 Key Simplifications
+    
+    ### Options Management
+    - **All options default to `isCorrect: false`** - no confusion during creation
+    - **Only `/api/options/set-correct` changes correctness** - centralized control
+    - **Proper file upload support** - like questions, uses multipart/form-data for images
+    - **Single endpoint** - removed duplicate `/api/options/create`, only `/api/options/add-option` exists
+    - **Unified GET endpoint** - `/api/options` handles all retrieval scenarios
+    
+    ## 📋 Platform Features
     - Authentication & User Management
-    - Course & Chapter Management
+    - Course & Chapter Management  
     - Lecture Management with File Upload (TUS protocol)
     - Cart & Order Management
     - Payment Processing
     - Educational Year Management
-    - Assessments & Quizzes
+    - Clean Assessment & Question Architecture
   contact:
     name: LMS Chemistry Support
     email: support@lms-chemistry.com
@@ -129,7 +210,7 @@ paths:
               properties:
                 identifier:
                   type: string
-                  example: "john_doe2023"
+                  example: "johndoe12202501"
                   description: Username or student phone number
                 password:
                   type: string
@@ -1381,10 +1462,23 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # ===== ASSESSMENTS ENDPOINTS =====
-  /api/assessment/create:
+  /api/assessments/create:
     post:
-      summary: Create a new assessment (Admin only)
-      description: Creates a new assessment with the provided details
+      summary: Create empty assessment (Clean Architecture)
+      description: |
+        Creates a basic empty assessment without questions or time settings.
+        This is the first step in the clean assessment creation workflow.
+        
+        Workflow:
+        1. Create empty assessment (this endpoint) → get assessment_id
+        2. Create questions with that assessment_id
+        3. Set correct options for each question
+        4. Update assessment with time settings when ready
+        
+        Features:
+        - Minimal setup - only title, type, and tab/subtab required
+        - Returns assessment_id for question creation
+        - Default timeType is OPEN (no time restrictions)
       tags: [Assessments]
       security:
         - BearerAuth: []
@@ -1395,35 +1489,69 @@ paths:
             schema:
               type: object
               required:
-                - type
                 - title
+                - type
               properties:
+                title:
+                  type: string
+                  example: "Chemistry Fundamentals Quiz"
+                  description: "Assessment title"
+                tabId:
+                  type: string
+                  format: uuid
+                  example: "tab-uuid-123"
+                  description: "ID of the tab this assessment belongs to (either tabId or subtabId required)"
+                subtabId:
+                  type: string
+                  format: uuid
+                  example: "subtab-uuid-123"
+                  description: "ID of the subtab this assessment belongs to (either tabId or subtabId required)"
                 type:
                   type: string
                   enum: [TEST, EXAM, QUIZ]
-                  description: Type of assessment
-                title:
-                  type: string
-                  description: Title of the assessment
-                subtabId:
-                  type: string
-                  description: Required when type is TEST (attach to content subtab)
-                tabId:
-                  type: string
-                  description: Required when type is EXAM or QUIZ (parent tab id)
-                isImmediateFeedback:
-                  type: boolean
-                  description: For EXAM/QUIZ, whether to enable immediate feedback
+                  example: "QUIZ"
+                  description: "Assessment type"
+            examples:
+              tab-quiz:
+                summary: Tab-based quiz
+                value:
+                  title: "Basic Chemistry Quiz"
+                  tabId: "tab-uuid-123"
+                  type: "QUIZ"
+              subtab-exam:
+                summary: Subtab-based exam
+                value:
+                  title: "Organic Chemistry Exam"
+                  subtabId: "subtab-uuid-456"
+                  type: "EXAM"
       responses:
         "201":
-          description: Assessment created successfully
+          description: Empty assessment created successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
                 properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Empty assessment created. Use the assessment_id to add questions."
                   data:
-                    $ref: '#/components/schemas/Assessment'
+                    type: object
+                    properties:
+                      assessment_id:
+                        type: string
+                        format: uuid
+                        example: "assessment-uuid-123"
+                        description: "Use this ID to create questions for this assessment"
+                      title:
+                        type: string
+                        example: "Chemistry Fundamentals Quiz"
+                      type:
+                        type: string
+                        example: "QUIZ"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1431,35 +1559,135 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /api/assessment/update:
+  /api/assessments/{assessmentId}:
     patch:
-      summary: Update an assessment (Admin only)
-      description: Updates an existing assessment with the provided fields
+      summary: Update assessment with time settings and options (Admin only)
+      description: |
+        Updates an assessment with comprehensive options including time settings and configuration.
+        This is used after creating an empty assessment and adding questions.
+        
+        **Time Type Options:**
+        - **OPEN**: No time restrictions - students can take assessment anytime
+        - **DURATION_ONLY**: Set maximum time to complete (requires durationMinutes)
+        - **INTERVAL_ONLY**: Available within time window (requires startTime & endTime)
+        - **INTERVAL_AND_DURATION**: Scheduled with time limit (requires all time fields)
+        
+        **Update Capabilities:**
+        - Basic info (title, type, feedback settings)
+        - Time restrictions and scheduling
+        - Solution video URL for reference
+        - All fields are optional - update only what you need
+        
+        **Automatic Validation:**
+        - TEST assessments automatically have immediate feedback enabled
+        - Assessment readiness is automatically updated after changes
       tags: [Assessments]
       security:
         - BearerAuth: []
+      parameters:
+        - in: path
+          name: assessmentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID of the assessment to update
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - assessmentId
               properties:
-                assessmentId:
-                  type: string
-                  description: ID of the assessment to update
                 title:
                   type: string
-                  description: Updated title of the assessment
+                  example: "Advanced Chemistry Concepts Quiz"
+                  description: "Assessment title visible to students"
                 type:
                   type: string
                   enum: [TEST, EXAM, QUIZ]
-                  description: Updated type of the assessment
+                  example: "QUIZ"
+                  description: "Assessment category - affects UI display and student expectations"
+                timeType:
+                  type: string
+                  enum: [OPEN, INTERVAL_ONLY, DURATION_ONLY, INTERVAL_AND_DURATION]
+                  example: "DURATION_ONLY"
+                  description: |
+                    Time management strategy:
+                    - OPEN: No restrictions
+                    - DURATION_ONLY: Time limit only
+                    - INTERVAL_ONLY: Scheduled window only  
+                    - INTERVAL_AND_DURATION: Scheduled with time limit
+                startTime:
+                  type: string
+                  format: date-time
+                  example: "2024-01-15T09:00:00Z"
+                  description: "Assessment start time. Required for INTERVAL_ONLY and INTERVAL_AND_DURATION. Must be before endTime."
+                endTime:
+                  type: string
+                  format: date-time
+                  example: "2024-01-15T11:00:00Z"
+                  description: "Assessment end time. Required for INTERVAL_ONLY and INTERVAL_AND_DURATION. Must be after startTime."
+                durationMinutes:
+                  type: integer
+                  minimum: 1
+                  example: 60
+                  description: "Maximum duration in minutes. Required for DURATION_ONLY and INTERVAL_AND_DURATION. Must be positive integer."
                 isImmediateFeedback:
                   type: boolean
-                  description: Updated immediate feedback flag
+                  example: true
+                  description: "Whether students see correct answers immediately after submission. False = results shown after assessment closes. Note: TEST assessments automatically have this enabled."
+                solutionVideoUrl:
+                  type: string
+                  format: uri
+                  example: "https://example.com/chemistry-solutions.mp4"
+                  description: "Optional video URL explaining solutions. Useful for complex problem sets and exam reviews."
+            examples:
+              update-basic-info:
+                summary: Complete assessment update with all options
+                value:
+                  title: "Advanced Chemistry Quiz"
+                  type: "QUIZ"
+                  isImmediateFeedback: true
+                  solutionVideoUrl: "https://example.com/chemistry-solutions.mp4"
+                  timeType: "INTERVAL_AND_DURATION"
+                  startTime: "2024-01-15T09:00:00Z"
+                  endTime: "2024-01-15T17:00:00Z"
+                  durationMinutes: 120
+              open-assessment:
+                summary: Create open assessment (no time limits)
+                value:
+                  timeType: "OPEN"
+                  title: "Practice Questions"
+              duration-only:
+                summary: Set duration limit only
+                value:
+                  timeType: "DURATION_ONLY"
+                  durationMinutes: 60
+              scheduled-exam:
+                summary: Schedule exam with time window
+                value:
+                  timeType: "INTERVAL_ONLY"
+                  startTime: "2024-01-15T09:00:00Z"
+                  endTime: "2024-01-15T17:00:00Z"
+              timed-scheduled-exam:
+                summary: Scheduled exam with duration limit
+                value:
+                  timeType: "INTERVAL_AND_DURATION"
+                  startTime: "2024-01-15T09:00:00Z"
+                  endTime: "2024-01-15T17:00:00Z"
+                  durationMinutes: 120
+              complete-update:
+                summary: Complete assessment update
+                value:
+                  title: "Final Chemistry Exam"
+                  type: "EXAM"
+                  timeType: "INTERVAL_AND_DURATION"
+                  startTime: "2024-01-15T09:00:00Z"
+                  endTime: "2024-01-15T17:00:00Z"
+                  durationMinutes: 180
+                  isImmediateFeedback: false
+                  solutionVideoUrl: "https://example.com/solution-video.mp4"
       responses:
         "200":
           description: Assessment updated successfully
@@ -1467,9 +1695,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-                properties:
-                  data:
-                    $ref: '#/components/schemas/Assessment'
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1479,7 +1704,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/assessment/delete:
+  /api/assessments/delete:
     delete:
       summary: Delete an assessment (Admin only)
       description: Permanently deletes an assessment
@@ -1514,10 +1739,20 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/assessment:
+  /api/assessments:
     get:
       summary: Get assessments by tab or subtab
-      description: Retrieves assessments filtered by tabId or subtabId
+      description: |
+        Retrieves assessments filtered by tabId or subtabId.
+        
+        **Admin Features:**
+        - Includes readiness validation information
+        - Shows question count and ready questions
+        - Displays any issues preventing readiness
+        
+        **Student Features:**
+        - Returns only assessments that are ready for use
+        - No readiness details exposed
       tags: [Assessments]
       security:
         - BearerAuth: []
@@ -1543,15 +1778,27 @@ paths:
                   success:
                     type: boolean
                     example: true
+                  message:
+                    type: string
+                    example: "Assessments retrieved"
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Assessment'
+                      allOf:
+                        - $ref: '#/components/schemas/AssessmentWithTime'
+                        - type: object
+                          properties:
+                            readiness:
+                              $ref: '#/components/schemas/AssessmentReadiness'
+                              description: "Assessment readiness info (admin only)"
   
-  /api/assessment/submit-answer:
+  /api/assessments/submit-answer:
     post:
-      summary: Submit an answer to an assessment
-      tags: [Assessments]
+      summary: Submit an answer to a TEST assessment (Legacy - TEST only)
+      description: |
+        **DEPRECATED**: Use session-based endpoints for EXAM/QUIZ. This endpoint is maintained only for TEST assessments.
+        Submits a single answer for immediate feedback in self-paced TEST assessments.
+      tags: [Assessments ( TEST assessments only )]
       security:
         - BearerAuth: []
       requestBody:
@@ -1572,16 +1819,37 @@ paths:
                   description: ID of the selected option
       responses:
         "201":
-          description: Answer recorded
+          description: Answer recorded with immediate feedback
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  isCorrect:
+                    type: boolean
+                    example: true
+                  feedback:
+                    type: string
+                    example: "Correct! Well done."
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          description: Only available for TEST assessments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   
-  /api/assessment/complete:
+  /api/assessments/complete:
     post:
-      summary: Mark an assessment as complete
-      tags: [Assessments]
+      summary: Mark a TEST assessment as complete (Legacy - TEST only)
+      description: |
+        **DEPRECATED**: Use session-based endpoints for EXAM/QUIZ. This endpoint is maintained only for TEST assessments.
+        Marks a TEST assessment as complete and calculates final results.
+      tags: [Assessments ( TEST assessments only )]
       security:
         - BearerAuth: []
       requestBody:
@@ -1595,19 +1863,377 @@ paths:
               properties:
                 assessmentId:
                   type: string
-                  description: ID of the assessment to mark as complete
+                  description: ID of the TEST assessment to mark as complete
       responses:
         "200":
-          description: Assessment marked as complete
+          description: TEST assessment marked as complete
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
-  
-  /api/assessment/answers:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          description: Only available for TEST assessments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===== NEW SESSION-BASED ASSESSMENT ENDPOINTS =====
+  /api/assessments/start:
+    post:
+      summary: Start a new assessment session
+      description: |
+        Starts a new assessment session with time validation. Creates a session that tracks the user's progress.
+        Validates assessment availability based on time settings (OPEN, INTERVAL, DURATION_ONLY).
+      tags: [Assessment Sessions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assessmentId
+              properties:
+                assessmentId:
+                  type: string
+                  description: ID of the assessment to start
+                  example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "201":
+          description: Assessment session started successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      assessment:
+                        $ref: '#/components/schemas/AssessmentWithTime'
+                      questions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuestionWithOptions'
+                      session:
+                        $ref: '#/components/schemas/AssessmentSession'
+                      timeRemaining:
+                        $ref: '#/components/schemas/TimeRemaining'
+                      availability:
+                        $ref: '#/components/schemas/AssessmentAvailability'
+                  message:
+                    type: string
+                    example: "Assessment session started successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Assessment not available or already completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+                example:
+                  success: false
+                  error: "Assessment starts in 10 minutes"
+
+  /api/assessments/session:
     get:
-      summary: Get answers for an assessment
-      tags: [Assessments]
+      summary: Get current assessment session status
+      description: |
+        Retrieves the current assessment session with progress and time remaining.
+        Returns the assessment questions with user's current answers.
+      tags: [Assessment Sessions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: assessmentId
+          required: true
+          schema:
+            type: string
+          description: ID of the assessment
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "200":
+          description: Assessment session retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      assessment:
+                        $ref: '#/components/schemas/AssessmentWithTime'
+                      questions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuestionWithUserAnswer'
+                      session:
+                        $ref: '#/components/schemas/AssessmentSession'
+                      timeRemaining:
+                        $ref: '#/components/schemas/TimeRemaining'
+                      progress:
+                        $ref: '#/components/schemas/AssessmentProgress'
+                  message:
+                    type: string
+                    example: "Assessment session retrieved successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No active session found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/assessments/save-answer:
+    post:
+      summary: Save answer during assessment session
+      description: |
+        Saves or updates an answer during an active assessment session.
+        Validates session status and time limits before saving.
+      tags: [Assessment Sessions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assessmentId
+                - questionId
+                - optionId
+              properties:
+                assessmentId:
+                  type: string
+                  description: ID of the assessment
+                  example: "550e8400-e29b-41d4-a716-446655440000"
+                questionId:
+                  type: string
+                  description: ID of the question being answered
+                  example: "660e8400-e29b-41d4-a716-446655440000"
+                optionId:
+                  type: string
+                  description: ID of the selected option
+                  example: "770e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "201":
+          description: New answer saved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/SavedAnswer'
+                  message:
+                    type: string
+                    example: "Answer saved successfully"
+        "200":
+          description: Existing answer updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/SavedAnswer'
+                  message:
+                    type: string
+                    example: "Answer updated successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Session expired or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/assessments/submit:
+    post:
+      summary: Submit assessment for final marking
+      description: |
+        Submits the assessment session for final grading. Calculates scores and reveals correct answers.
+        This action is irreversible and completes the assessment.
+      tags: [Assessment Sessions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assessmentId
+              properties:
+                assessmentId:
+                  type: string
+                  description: ID of the assessment to submit
+                  example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "200":
+          description: Assessment submitted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      assessment:
+                        $ref: '#/components/schemas/AssessmentWithTime'
+                      questions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuestionWithCorrectAnswers'
+                      session:
+                        $ref: '#/components/schemas/CompletedAssessmentSession'
+                      result:
+                        $ref: '#/components/schemas/AssessmentResult'
+                      questionResults:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/QuestionResult'
+                      summary:
+                        $ref: '#/components/schemas/AssessmentSummary'
+                  message:
+                    type: string
+                    example: "Assessment submitted successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Session invalid or already submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/assessments/admin/expire-session:
+    post:
+      summary: Force expire an assessment session (Admin only)
+      description: |
+        Manually expires an active assessment session and auto-submits it for grading.
+        This is an admin-only operation for managing problematic sessions.
+      tags: [Assessment Admin]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sessionId
+              properties:
+                sessionId:
+                  type: string
+                  description: ID of the session to expire
+                  example: "880e8400-e29b-41d4-a716-446655440000"
+      responses:
+        "200":
+          description: Session expired successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      session_id:
+                        type: string
+                        example: "880e8400-e29b-41d4-a716-446655440000"
+                      userId:
+                        type: string
+                        example: "990e8400-e29b-41d4-a716-446655440000"
+                      assessmentId:
+                        type: string
+                        example: "550e8400-e29b-41d4-a716-446655440000"
+                      expiredAt:
+                        type: string
+                        format: date-time
+                        example: "2025-09-22T14:30:00Z"
+                      scoreObtained:
+                        type: integer
+                        example: 7
+                      maxScore:
+                        type: integer
+                        example: 10
+                  message:
+                    type: string
+                    example: "Session expired successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/assessments/results:
+    get:
+      summary: Get assessment results with role-based access
+      description: |
+        Retrieves assessment results with comprehensive role-based access control and detailed information.
+        
+        **Access Rules:**
+        - **ADMIN**: Can see all results, with or without assessmentId
+        - **STUDENT**: Can only see their own results
+          - If assessmentId provided: Only that assessment result
+          - If no assessmentId: All their assessment results
+        
+        **Detailed Results:**
+        When specific assessmentId is provided, returns:
+        - User answers for each question
+        - Correct answers (if admin or immediate feedback enabled)
+        - Question details and scoring
+        - Complete assessment performance data
+        
+        **Use Cases:**
+        - Student viewing their completed assessment results
+        - Admin reviewing student performance across assessments
+        - Getting detailed breakdown of specific assessment attempt
+      tags: [Assessment Results]
       security:
         - BearerAuth: []
       parameters:
@@ -1615,11 +2241,12 @@ paths:
           name: assessmentId
           schema:
             type: string
-          required: true
-          description: ID of the assessment to get answers for
+            format: uuid
+          description: Optional - Get results for specific assessment only
+          example: "550e8400-e29b-41d4-a716-446655440000"
       responses:
         "200":
-          description: Assessment answers retrieved successfully
+          description: Assessment results retrieved successfully
           content:
             application/json:
               schema:
@@ -1631,7 +2258,139 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AssessmentAnswer'
+                      type: object
+                      properties:
+                        resultId:
+                          type: string
+                          example: "result-uuid-123"
+                        assessmentId:
+                          type: string
+                          example: "550e8400-e29b-41d4-a716-446655440000"
+                        userId:
+                          type: string
+                          example: "990e8400-e29b-41d4-a716-446655440000"
+                        sessionId:
+                          type: string
+                          example: "880e8400-e29b-41d4-a716-446655440000"
+                        scoreObtained:
+                          type: integer
+                          example: 8
+                        maxScore:
+                          type: integer
+                          example: 10
+                        percentage:
+                          type: number
+                          format: float
+                          example: 80.0
+                        passed:
+                          type: boolean
+                          example: true
+                        submittedAt:
+                          type: string
+                          format: date-time
+                          example: "2025-09-22T14:30:00Z"
+                        timeTaken:
+                          type: integer
+                          description: Time taken in seconds
+                          example: 1800
+                        user:
+                          type: object
+                          description: User information (admin only)
+                          properties:
+                            user_id:
+                              type: string
+                            firstName:
+                              type: string
+                            lastName:
+                              type: string
+                            email:
+                              type: string
+                        assessment:
+                          type: object
+                          properties:
+                            assessment_id:
+                              type: string
+                            title:
+                              type: string
+                              example: "Chemistry Quiz 1"
+                            type:
+                              type: string
+                              enum: [TEST, EXAM, QUIZ]
+                              example: "QUIZ"
+                            isImmediateFeedback:
+                              type: boolean
+                              example: true
+                        answers:
+                          type: array
+                          description: Detailed answers (only when assessmentId provided)
+                          items:
+                            type: object
+                            properties:
+                              answerId:
+                                type: string
+                              questionId:
+                                type: string
+                              selectedOptionId:
+                                type: string
+                              isCorrect:
+                                type: boolean
+                              question:
+                                type: object
+                                properties:
+                                  question_id:
+                                    type: string
+                                  text:
+                                    type: string
+                                  imageUrl:
+                                    type: string
+                                  order:
+                                    type: integer
+                                  scoreValue:
+                                    type: number
+                              selectedOption:
+                                type: object
+                                properties:
+                                  option_id:
+                                    type: string
+                                  text:
+                                    type: string
+                                  imageUrl:
+                                    type: string
+                                  isCorrect:
+                                    type: boolean
+                        correctAnswers:
+                          type: array
+                          description: Correct options for comparison (admin or immediate feedback only)
+                          items:
+                            type: object
+                            properties:
+                              option_id:
+                                type: string
+                              text:
+                                type: string
+                              questionId:
+                                type: string
+                              question:
+                                type: object
+                  message:
+                    type: string
+                    example: "Assessment results retrieved successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Access denied - students can only see their own results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: No results found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   # ===== CART ENDPOINTS =====
   /api/cart:
@@ -2155,7 +2914,20 @@ paths:
   # ===== QUESTIONS ENDPOINTS =====
   /api/question/create:
     post:
-      summary: Create question (Admin only)
+      summary: Create question ONLY (Clean Architecture)
+      description: |
+        Creates a question for a specific assessment WITHOUT options.
+        This follows the clean architecture where each endpoint has one responsibility.
+        
+        Next Steps after creating question:
+        1. Use /api/options/add-option to add options to this question
+        2. Use /api/options/set-correct to mark the correct option
+        
+        Clean Workflow:
+        1. Create assessment → get assessment_id
+        2. Create question with this endpoint → get question_id  
+        3. Use /api/options/add-option multiple times to add options
+        4. Use /api/options/set-correct to mark the correct option
       tags: [Questions]
       security:
         - BearerAuth: []
@@ -2168,28 +2940,23 @@ paths:
               properties:
                 assessmentId:
                   type: string
+                  format: uuid
+                  description: ID of the assessment this question belongs to
                 text:
                   type: string
-                order:
-                  type: integer
-                  description: Order index for the question (ascending)
-                scoreValue:
-                  type: integer
-                  default: 1
-                  description: Score value for the question
-                options:
-                  type: string
-                  description: >
-                    JSON array of options to create with the question.  
-                    Example:
-                    [
-                      {"text": "Option A", "isCorrect": false},
-                      {"text": "Option B", "isCorrect": true}
-                    ]
+                  example: "What is the chemical symbol for Gold?"
+                  description: Question text
                 image:
                   type: string
                   format: binary
+                  description: Optional question image
               required: [assessmentId, text]
+            examples:
+              chemistry-question:
+                summary: Chemistry question (no options)
+                value:
+                  assessmentId: "assessment-uuid-123"
+                  text: "What is the chemical symbol for Gold?"
       responses:
         "201":
           description: Question created
@@ -2198,9 +2965,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /api/question/:
+  /api/question:
     get:
-      summary: List assessment questions
+      summary: List questions by assessment
+      description: |
+        Retrieves all questions for a specific assessment.
+        Includes question details and associated options.
       tags: [Questions]
       security:
         - BearerAuth: []
@@ -2210,17 +2980,152 @@ paths:
           required: true
           schema:
             type: string
+            format: uuid
+          description: ID of the assessment to get questions for
+          example: "assessment-uuid-123"
       responses:
         "200":
-          description: Questions retrieved
+          description: Questions retrieved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Questions retrieved successfully"
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        question_id:
+                          type: string
+                          format: uuid
+                        text:
+                          type: string
+                        imageUrl:
+                          type: string
+                        assessmentId:
+                          type: string
+                        order:
+                          type: integer
+                        scoreValue:
+                          type: integer
+                        options:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              option_id:
+                                type: string
+                                format: uuid
+                              text:
+                                type: string
+                              imageUrl:
+                                type: string
+                              isCorrect:
+                                type: boolean
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Assessment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/question/{questionId}:
+    get:
+      summary: Get single question with options
+      description: |
+        Retrieves a specific question by ID along with all its options.
+        Useful for viewing question details or editing forms.
+      tags: [Questions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: questionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The question ID
+          example: "question-uuid-123"
+      responses:
+        "200":
+          description: Question retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Question retrieved successfully"
+                  data:
+                    type: object
+                    properties:
+                      question_id:
+                        type: string
+                        format: uuid
+                      text:
+                        type: string
+                      imageUrl:
+                        type: string
+                      assessmentId:
+                        type: string
+                      order:
+                        type: integer
+                      scoreValue:
+                        type: integer
+                      options:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            option_id:
+                              type: string
+                              format: uuid
+                            text:
+                              type: string
+                            imageUrl:
+                              type: string
+                            isCorrect:
+                              type: boolean
+                            questionId:
+                              type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    
     patch:
-      summary: Update question (Admin only)
+      summary: Update question with options and image (Admin only)
+      description: |
+        Updates a question with comprehensive options including:
+        - Question text and metadata (order, scoreValue)
+        - Bulk options management (add/update/delete)
+        - Image replacement
+        
+        **Options Management:**
+        - Send JSON array in `options` field
+        - Add new options: `{"text": "Answer", "isCorrect": true}`
+        - Delete existing: `{"optionId": "uuid", "_delete": true}`
+        - Mix operations in single request
+        
+        **File Upload:**
+        - Use multipart/form-data for image uploads
+        - Image replaces existing question image
       tags: [Questions]
       security:
         - BearerAuth: []
@@ -2239,27 +3144,72 @@ paths:
               properties:
                 text:
                   type: string
-                  description: Question text (optional)
+                  example: "What is the chemical formula for water?"
+                  description: Updated question text (optional)
                 order:
                   type: integer
-                  description: Display order (optional)
+                  example: 1
+                  description: Display order within the assessment (optional)
                 scoreValue:
                   type: integer
-                  description: Score value (optional)
+                  example: 5
+                  description: Points awarded for correct answer (optional)
                 options:
                   type: string
                   description: >
-                    JSON array of options to add/update/delete.
-                    Example:
+                    JSON string containing array of options to add/update/delete.
+                    Use this to modify question options in bulk.
+                  example: |
                     [
-                      {"text": "bad", "isCorrect": true},
-                      {"text": "good", "isCorrect": false},
-                      {"optionId": "abc-123", "_delete": true}
+                      {"text": "H2O", "isCorrect": true},
+                      {"text": "CO2", "isCorrect": false},
+                      {"text": "NaCl", "isCorrect": false},
+                      {"optionId": "option-uuid-456", "_delete": true}
                     ]
                 image:
                   type: string
                   format: binary
-                  description: Question image (optional)
+                  description: Question image file (optional) - replaces existing image if provided
+            examples:
+              update-text-only:
+                summary: Update question text only
+                value:
+                  text: "What is the molecular formula for glucose?"
+              update-with-options:
+                summary: Update text and options
+                value:
+                  text: "Which of these is a noble gas?"
+                  options: |
+                    [
+                      {"text": "Helium", "isCorrect": true},
+                      {"text": "Oxygen", "isCorrect": false},
+                      {"text": "Nitrogen", "isCorrect": false}
+                    ]
+              update-order-score:
+                summary: Update order and score
+                value:
+                  order: 3
+                  scoreValue: 10
+              delete-option:
+                summary: Delete specific option
+                value:
+                  options: |
+                    [
+                      {"optionId": "option-to-delete-123", "_delete": true}
+                    ]
+              complete-update:
+                summary: Update everything
+                value:
+                  text: "What is the pH of pure water?"
+                  order: 2
+                  scoreValue: 8
+                  options: |
+                    [
+                      {"text": "7", "isCorrect": true},
+                      {"text": "0", "isCorrect": false},
+                      {"text": "14", "isCorrect": false}
+                    ]
+                  image: "[binary image data]"
       responses:
         "200":
           description: Question updated
@@ -2267,6 +3217,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
    
 
     delete:
@@ -2287,6 +3245,489 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+
+  # ===== OPTIONS ENDPOINTS =====
+  /api/options/add-option:
+    post:
+      summary: Add option to question (Clean Architecture)
+      description: |
+        Adds a single option to an existing question.
+        Options can contain text, image, or both.
+        All options default to isCorrect: false.
+        
+        This is part of the clean workflow:
+        1. Create question with /api/question/create
+        2. Add multiple options with this endpoint
+        3. Set correct option with /api/options/set-correct
+        
+        Features:
+        - Clean separation of concerns
+        - All options default to false
+        - Supports text and/or images
+        - Simple and focused functionality
+        - Automatically updates assessment readiness status
+      tags:  [Options]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - questionId
+              properties:
+                questionId:
+                  type: string
+                  format: uuid
+                  example: "question-uuid-123"
+                  description: "ID of the question to add this option to"
+                text:
+                  type: string
+                  example: "Water"
+                  description: "Option text (required if image not provided)"
+                image:
+                  type: string
+                  format: binary
+                  description: "Option image file (required if text not provided)"
+            examples:
+              add-text-option:
+                summary: Add text-only option
+                value:
+                  questionId: "question-uuid-123"
+                  text: "Water"
+              add-image-option:
+                summary: Add image-only option  
+                value:
+                  questionId: "question-uuid-123"
+                  image: "[binary file data]"
+              add-mixed-option:
+                summary: Add text and image option
+                value:
+                  questionId: "question-uuid-123"
+                  text: "Oxygen"
+                  image: "[binary file data]"
+      responses:
+        "201":
+          description: Option added successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Option added successfully. Use /api/options/set-correct to mark it as correct if needed."
+                  data:
+                    type: object
+                    properties:
+                      option_id:
+                        type: string
+                        format: uuid
+                        description: "Use this ID with /api/options/set-correct"
+                      text:
+                        type: string
+                        nullable: true
+                      imageUrl:
+                        type: string
+                        format: uri
+                        nullable: true
+                      isCorrect:
+                        type: boolean
+                        example: false
+                        description: "Always defaults to false"
+                      questionId:
+                        type: string
+                        format: uuid
+                      createdAt:
+                        type: string
+                        format: date-time
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/options/set-correct:
+    post:
+      summary: Smart set correct option (Clean Architecture)
+      description: |
+        Intelligently sets a specific option as correct and automatically 
+        makes all other options for the same question incorrect.
+        
+        This is the final step in the clean workflow:
+        1. Create question with /api/question/create
+        2. Add options with /api/options/add-option (multiple times)
+        3. Mark correct option with this endpoint
+        
+        Features:
+        - Atomic operation (transaction-safe)
+        - Automatically handles the "exactly one correct answer" rule
+        - Validates option belongs to specified question
+        - Automatically updates assessment readiness status
+      tags: [Options]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - optionId
+                - questionId
+              properties:
+                optionId:
+                  type: string
+                  format: uuid
+                  example: "option-uuid-456"
+                  description: "ID of the option to mark as correct"
+                questionId:
+                  type: string
+                  format: uuid
+                  example: "question-uuid-123"
+                  description: "ID of the question (for validation)"
+            examples:
+              mark-correct:
+                summary: Mark option as correct
+                value:
+                  optionId: "option-uuid-456"
+                  questionId: "question-uuid-123"
+      responses:
+        "200":
+          description: Option set as correct successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Option set as correct successfully"
+                  data:
+                    type: object
+                    properties:
+                      question_id:
+                        type: string
+                        format: uuid
+                      text:
+                        type: string
+                      options:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            option_id:
+                              type: string
+                              format: uuid
+                            text:
+                              type: string
+                            isCorrect:
+                              type: boolean
+                            questionId:
+                              type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/options/{option_id}:
+    get:
+      summary: Get specific option by ID
+      description: |
+        Retrieve a single option by its ID with related question information.
+        
+        Alternative: Use GET /api/options?optionId={id} for the same result.
+      tags: [Options]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: option_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The option ID
+      responses:
+        "200":
+          description: Option retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      option_id:
+                        type: string
+                        format: uuid
+                      text:
+                        type: string
+                        nullable: true
+                        description: "Option text (null if image-only)"
+                      imageUrl:
+                        type: string
+                        format: uri
+                        nullable: true
+                        description: "Option image URL (null if text-only)"
+                      isCorrect:
+                        type: boolean
+                        description: "Whether this is the correct answer"
+                      questionId:
+                        type: string
+                        format: uuid
+                      createdAt:
+                        type: string
+                        format: date-time
+                      question:
+                        type: object
+                        properties:
+                          question_id:
+                            type: string
+                          text:
+                            type: string
+                          assessmentId:
+                            type: string
+                          assessment:
+                            type: object
+                            properties:
+                              assessmentId:
+                                type: string
+                              title:
+                                type: string
+                              type:
+                                type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    
+    patch:
+      summary: Update option content
+      description: |
+        Update an existing option's text or image content.
+        Cannot update correctness - use /api/options/set-correct for that.
+      tags: [Options]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: option_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  example: "Updated answer text"
+                  description: "Option text (required if image not provided)"
+                image:
+                  type: string
+                  format: binary
+                  description: "Option image file (required if text not provided)"
+              minProperties: 1
+              description: "At least one field (text or image) must be provided"
+            examples:
+              update-text-only:
+                summary: Update text only
+                value:
+                  text: "Updated answer text"
+              update-image-only:
+                summary: Update image only
+                value:
+                  image: "[binary file data]"
+              update-both:
+                summary: Update both text and image
+                value:
+                  text: "Updated answer text"
+                  image: "[binary file data]"
+      responses:
+        "200":
+          description: Option updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    
+    delete:
+      summary: Delete option
+      description: |
+        Delete an option. Prevents deletion if the question would have fewer than 2 options remaining.
+        If deleting the correct option, automatically promotes another option to correct.
+      tags: [Options]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: option_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Option deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        "400":
+          description: Cannot delete - minimum options required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/options:
+    get:
+      summary: Get options (with flexible filtering)
+      description: |
+        Retrieve options with flexible filtering capabilities:
+        
+        **Usage Examples:**
+        - `GET /api/options` - Get all options
+        - `GET /api/options?questionId={id}` - Get options for specific question
+        - `GET /api/options?optionId={id}` - Get specific option (alternative to /{id})
+        
+        **Note:** This unified endpoint handles both single option and multi-option queries.
+      tags: [Options]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: questionId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Filter options by question ID
+          example: "question-uuid-123"
+        - name: optionId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Get specific option by ID (alternative to path parameter)
+          example: "option-uuid-456"
+      responses:
+        "200":
+          description: Options retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Options retrieved successfully"
+                  data:
+                    oneOf:
+                      - type: array
+                        description: "Array of options (when no optionId specified)"
+                      - type: object
+                        description: "Single option object (when optionId specified)"
+                    description: "Returns array of options or single option object depending on query parameters"
+                    items:
+                      type: object
+                      properties:
+                        option_id:
+                          type: string
+                          format: uuid
+                        text:
+                          type: string
+                          nullable: true
+                          description: "Option text (null if image-only)"
+                        imageUrl:
+                          type: string
+                          format: uri
+                          nullable: true
+                          description: "Option image URL (null if text-only)"
+                        isCorrect:
+                          type: boolean
+                          description: "Whether this is the correct answer"
+                        questionId:
+                          type: string
+                          format: uuid
+                        createdAt:
+                          type: string
+                          format: date-time
+                        question:
+                          type: object
+                          properties:
+                            question_id:
+                              type: string
+                            text:
+                              type: string
+                            assessmentId:
+                              type: string
+              examples:
+                all-options:
+                  summary: Get all options
+                  value:
+                    success: true
+                    message: "Options retrieved successfully"
+                    data: []
+                by-question:
+                  summary: Get options for specific question
+                  value:
+                    success: true
+                    message: "Options for question question-123 retrieved successfully"
+                    data: []
+                by-option-id:
+                  summary: Get specific option
+                  value:
+                    success: true
+                    message: "Option retrieved successfully"
+                    data:
+                      option_id: "option-456"
+                      text: "Water"
+                      imageUrl: null
+                      isCorrect: true
+                      questionId: "question-123"
+                      createdAt: "2025-09-25T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   # ===== PAYMENT & ORDERS ENDPOINTS =====
   /api/paymentTransactions/summary:
@@ -2687,6 +4128,9 @@ components:
         updatedAt:
           type: string
           format: date-time
+        readiness:
+          $ref: '#/components/schemas/AssessmentReadiness'
+          description: Assessment readiness information (admin only)
     
     AssessmentQuestion:
       type: object
@@ -2709,32 +4153,6 @@ components:
           type: number
           description: Points awarded for a correct answer
     
-    AssessmentAnswer:
-      type: object
-      properties:
-        id:
-          type: string
-          description: Unique identifier for the answer
-        assessmentId:
-          type: string
-          description: ID of the assessment
-        userId:
-          type: string
-          description: ID of the user who submitted the answer
-        answers:
-          type: array
-          items:
-            $ref: '#/components/schemas/QuestionAnswer'
-        score:
-          type: number
-          description: Total score achieved
-        passed:
-          type: boolean
-          description: Whether the assessment was passed
-        submittedAt:
-          type: string
-          format: date-time
-    
     QuestionAnswer:
       type: object
       properties:
@@ -2750,6 +4168,379 @@ components:
         pointsAwarded:
           type: number
           description: Points awarded for this answer
+
+    # ===== NEW ASSESSMENT SESSION SCHEMAS =====
+    AssessmentWithTime:
+      type: object
+      properties:
+        assessment_id:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: Unique identifier for the assessment
+        title:
+          type: string
+          example: "Chemistry Final Exam"
+          description: Title of the assessment
+        type:
+          type: string
+          enum: [EXAM, TEST, QUIZ]
+          example: "EXAM"
+          description: Type of assessment
+        timeType:
+          type: string
+          enum: [OPEN, INTERVAL, DURATION_ONLY]
+          example: "INTERVAL"
+          description: Time management type
+        startTime:
+          type: string
+          format: date-time
+          example: "2025-09-25T09:00:00Z"
+          description: Start time for INTERVAL assessments
+        endTime:
+          type: string
+          format: date-time
+          example: "2025-09-25T17:00:00Z"
+          description: End time for INTERVAL assessments
+        durationMinutes:
+          type: integer
+          example: 120
+          description: Duration in minutes
+        isImmediateFeedback:
+          type: boolean
+          example: false
+          description: Whether immediate feedback is enabled
+        createdAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T08:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T08:00:00Z"
+
+    AssessmentReadiness:
+      type: object
+      properties:
+        isReady:
+          type: boolean
+          example: true
+          description: Whether the assessment is ready for students
+        issues:
+          type: array
+          items:
+            type: string
+          example: ["Some questions don't have correct answers marked"]
+          description: List of issues preventing readiness (if any)
+        questionCount:
+          type: integer
+          example: 25
+          description: Total number of questions in the assessment
+        readyQuestions:
+          type: integer
+          example: 23
+          description: Number of questions that are properly configured
+
+    AssessmentSession:
+      type: object
+      properties:
+        session_id:
+          type: string
+          example: "880e8400-e29b-41d4-a716-446655440000"
+          description: Unique identifier for the session
+        startedAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T10:00:00Z"
+          description: When the session was started
+        timeUpAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T12:00:00Z"
+          description: When the session will expire (if applicable)
+        status:
+          type: string
+          enum: [IN_PROGRESS, SUBMITTED, EXPIRED, CANCELLED]
+          example: "IN_PROGRESS"
+          description: Current status of the session
+        totalDurationMinutes:
+          type: integer
+          example: 120
+          description: Total duration allocated for this session
+
+    CompletedAssessmentSession:
+      allOf:
+        - $ref: '#/components/schemas/AssessmentSession'
+        - type: object
+          properties:
+            submittedAt:
+              type: string
+              format: date-time
+              example: "2025-09-22T11:45:00Z"
+              description: When the session was submitted
+            status:
+              type: string
+              enum: [SUBMITTED, EXPIRED]
+              example: "SUBMITTED"
+
+    TimeRemaining:
+      type: object
+      properties:
+        timeLeft:
+          type: integer
+          example: 75
+          description: Minutes remaining (null if no time limit)
+        formatted:
+          type: string
+          example: "1h 15m"
+          description: Human-readable time remaining
+        expired:
+          type: boolean
+          example: false
+          description: Whether time has expired
+
+    AssessmentAvailability:
+      type: object
+      properties:
+        available:
+          type: boolean
+          example: true
+          description: Whether the assessment is currently available
+        reason:
+          type: string
+          example: "Assessment starts in 10 minutes"
+          description: Reason if not available
+        timeLeft:
+          type: integer
+          example: 10
+          description: Minutes until available (if applicable)
+
+    AssessmentProgress:
+      type: object
+      properties:
+        answeredQuestions:
+          type: integer
+          example: 8
+          description: Number of questions answered
+        totalQuestions:
+          type: integer
+          example: 20
+          description: Total number of questions
+        percentage:
+          type: integer
+          example: 40
+          description: Percentage complete
+
+    QuestionWithOptions:
+      type: object
+      properties:
+        question_id:
+          type: string
+          example: "660e8400-e29b-41d4-a716-446655440000"
+          description: Unique identifier for the question
+        text:
+          type: string
+          example: "What is the chemical formula for water?"
+          description: Question text
+        imageUrl:
+          type: string
+          example: "https://example.com/question-image.jpg"
+          description: Optional question image
+        order:
+          type: integer
+          example: 1
+          description: Question order in assessment
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+          description: Available answer options (correct answers hidden during assessment)
+
+    QuestionWithUserAnswer:
+      allOf:
+        - $ref: '#/components/schemas/QuestionWithOptions'
+        - type: object
+          properties:
+            userAnswer:
+              $ref: '#/components/schemas/UserAnswer'
+              description: User's current answer (if any)
+
+    QuestionWithCorrectAnswers:
+      allOf:
+        - $ref: '#/components/schemas/QuestionWithOptions'
+        - type: object
+          properties:
+            userAnswer:
+              $ref: '#/components/schemas/UserAnswer'
+            options:
+              type: array
+              items:
+                $ref: '#/components/schemas/QuestionOptionWithCorrect'
+              description: Options with correct answers revealed
+
+    QuestionOption:
+      type: object
+      properties:
+        option_id:
+          type: string
+          example: "770e8400-e29b-41d4-a716-446655440000"
+          description: Unique identifier for the option
+        text:
+          type: string
+          example: "H2O"
+          description: Option text
+        imageUrl:
+          type: string
+          example: "https://example.com/option-image.jpg"
+          description: Optional option image
+
+    QuestionOptionWithCorrect:
+      allOf:
+        - $ref: '#/components/schemas/QuestionOption'
+        - type: object
+          properties:
+            isCorrect:
+              type: boolean
+              example: true
+              description: Whether this option is correct
+
+    UserAnswer:
+      type: object
+      properties:
+        answer_id:
+          type: string
+          example: "990e8400-e29b-41d4-a716-446655440000"
+        optionId:
+          type: string
+          example: "770e8400-e29b-41d4-a716-446655440000"
+        isCorrect:
+          type: boolean
+          example: true
+          description: Whether the answer is correct (only shown after submission or with immediate feedback)
+        createdAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T10:15:00Z"
+
+    SavedAnswer:
+      type: object
+      properties:
+        answer_id:
+          type: string
+          example: "990e8400-e29b-41d4-a716-446655440000"
+        questionId:
+          type: string
+          example: "660e8400-e29b-41d4-a716-446655440000"
+        optionId:
+          type: string
+          example: "770e8400-e29b-41d4-a716-446655440000"
+        savedAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T10:15:00Z"
+        session_id:
+          type: string
+          example: "880e8400-e29b-41d4-a716-446655440000"
+        feedback:
+          type: object
+          properties:
+            isCorrect:
+              type: boolean
+              example: true
+            correctOptionId:
+              type: string
+              example: "770e8400-e29b-41d4-a716-446655440000"
+          description: Immediate feedback (only if assessment has immediate feedback enabled)
+
+    AssessmentResult:
+      type: object
+      properties:
+        AssessmentResult_id:
+          type: string
+          example: "aa0e8400-e29b-41d4-a716-446655440000"
+        scoreObtained:
+          type: integer
+          example: 18
+          description: Score achieved by the user
+        maxScore:
+          type: integer
+          example: 20
+          description: Maximum possible score
+        percentage:
+          type: integer
+          example: 90
+          description: Percentage score
+        completedAt:
+          type: string
+          format: date-time
+          example: "2025-09-22T11:45:00Z"
+
+    QuestionResult:
+      type: object
+      properties:
+        question_id:
+          type: string
+          example: "660e8400-e29b-41d4-a716-446655440000"
+        text:
+          type: string
+          example: "What is the chemical formula for water?"
+        scoreValue:
+          type: integer
+          example: 1
+          description: Points this question is worth
+        userAnswered:
+          type: boolean
+          example: true
+          description: Whether user answered this question
+        isCorrect:
+          type: boolean
+          example: true
+          description: Whether user's answer was correct
+        scoreObtained:
+          type: integer
+          example: 1
+          description: Points obtained for this question
+        correctOption:
+          type: object
+          properties:
+            option_id:
+              type: string
+              example: "770e8400-e29b-41d4-a716-446655440000"
+            text:
+              type: string
+              example: "H2O"
+        userOption:
+          type: object
+          properties:
+            option_id:
+              type: string
+              example: "770e8400-e29b-41d4-a716-446655440000"
+            text:
+              type: string
+              example: "H2O"
+          description: User's selected option (null if not answered)
+
+    AssessmentSummary:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+          example: 20
+        answeredQuestions:
+          type: integer
+          example: 20
+        correctAnswers:
+          type: integer
+          example: 18
+        score:
+          type: string
+          example: "18/20"
+        percentage:
+          type: integer
+          example: 90
+        grade:
+          type: string
+          example: "A"
+          description: Letter grade based on percentage
     
     # ===== CHECKOUT SCHEMAS =====
     CheckoutSummary:

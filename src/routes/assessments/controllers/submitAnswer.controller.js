@@ -28,9 +28,18 @@ const submitAnswer = async (req, res) => {
       return ApiError(res, "questionId and optionId are required", HTTP_400_BAD_REQUEST);
     }
 
-    const question = await prisma.question.findUnique({ where: { question_id: questionId } });
+    // Get question with assessment info
+    const question = await prisma.question.findUnique({
+      where: { question_id: questionId },
+      include: { assessment: true }
+    });
     if (!question) {
       return ApiError(res, "Question not found", HTTP_400_BAD_REQUEST);
+    }
+
+    // Restrict to TEST assessments only
+    if (question.assessment.type !== "TEST") {
+      return ApiError(res, "This endpoint is only available for TEST assessments", HTTP_400_BAD_REQUEST);
     }
 
     const option = await prisma.option.findUnique({ where: { option_id: optionId } });

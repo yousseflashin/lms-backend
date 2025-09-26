@@ -1,101 +1,103 @@
-// controllers/assessments/createAssessment.js
+// controllers/assessments/createAssessment.controller.js
 const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_400_BAD_REQUEST,
   HTTP_201_CREATED,
-  HTTP_404_NOT_FOUND,
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
 const logger = require("../../../configs/logger");
 
 /**
- * Creates:
- * - TEST (requires subtabId) -> sets isImmediateFeedback = true
- * - EXAM / QUIZ (attach to CONTENT subtab of the EXAM/QUIZ tab)
- *
- * expected req.body:
- * - type: "TEST" | "EXAM" | "QUIZ"
- * - title
- * - subtabId (required for TEST)
- * - tabId (required for EXAM/QUIZ)
+ * Create empty assessment - minimal setup
+ * Body: {
+ *   title: string,
+ *   tabId?: string,      // Either tabId or subtabId is required
+ *   subtabId?: string,   // Either tabId or subtabId is required
+ *   type: "TEST" | "EXAM" | "QUIZ"
+ * }
+ * 
+ * Returns assessment with assessment_id for question creation
  */
 const createAssessment = async (req, res) => {
   try {
-    const { type, title, subtabId, tabId } = req.body;
+    const {
+      title,
+      tabId,
+      subtabId,
+      type
+    } = req.body;
 
-    if (!type || !title) {
-      return ApiError(res, "type and title are required", HTTP_400_BAD_REQUEST);
+    // ====================== Validation ======================
+
+    // Basic validation
+    if (!title || !type) {
+      return ApiError(res, "Title and type are required", HTTP_400_BAD_REQUEST);
     }
 
-    if (!["TEST", "EXAM", "QUIZ"].includes(type)) {
-      return ApiError(res, "Invalid assessment type", HTTP_400_BAD_REQUEST);
+    if (!tabId && !subtabId) {
+      return ApiError(res, "Either tabId or subtabId is required", HTTP_400_BAD_REQUEST);
     }
 
-    // === TEST ===
-    if (type === "TEST") {
-      if (!subtabId) {
-        return ApiError(res, "subtabId is required for TEST", HTTP_400_BAD_REQUEST);
+    if (tabId && subtabId) {
+      return ApiError(res, "Provide either tabId OR subtabId, not both", HTTP_400_BAD_REQUEST);
+    }
+
+    // Validate type enum
+    const validTypes = ["TEST", "EXAM", "QUIZ"];
+    if (!validTypes.includes(type)) {
+      return ApiError(res, "Type must be one of: TEST, EXAM, QUIZ", HTTP_400_BAD_REQUEST);
+    }
+
+
+
+    // Verify tab or subtab exists
+    if (tabId) {
+      const tab = await prisma.tab.findUnique({
+        where: { tab_id: tabId }
+      });
+      if (!tab) {
+        return ApiError(res, "Tab not found", HTTP_400_BAD_REQUEST);
       }
+    }
 
+    if (subtabId) {
       const subtab = await prisma.subtab.findUnique({
-        where: { subtab_id: subtabId },
+        where: { subtab_id: subtabId }
       });
-
       if (!subtab) {
-        return ApiError(res, "Subtab not found", HTTP_404_NOT_FOUND);
+        return ApiError(res, "Subtab not found", HTTP_400_BAD_REQUEST);
       }
-
-      const assessment = await prisma.assessment.create({
-        data: {
-          subtabId,
-          title,
-          type,
-          isImmediateFeedback: true,
-        },
-      });
-
-      return ApiSuccess(res, assessment, "Test yourself created", HTTP_201_CREATED);
     }
 
-    // === EXAM / QUIZ ===
-    if (["EXAM", "QUIZ"].includes(type)) {
-      if (!tabId) {
-        return ApiError(res, "tabId is required for EXAM/QUIZ", HTTP_400_BAD_REQUEST);
-      }
+    // ====================== Create Assessment ======================
 
-      const parentTab = await prisma.tab.findUnique({
-        where: { tab_id: tabId },
-        include: { subtabs: true },
-      });
+    const assessmentData = {
+      title,
+      type
+    };
 
-      if (!parentTab || parentTab.type !== type) {
-        return ApiError(
-          res,
-          `Parent tab must exist and be of type ${type}`,
-          HTTP_400_BAD_REQUEST
-        );
-      }
-
-      const contentSubtab = parentTab.subtabs.find((s) => s.role === "CONTENT");
-      if (!contentSubtab) {
-        return ApiError(res, "CONTENT subtab not found for this tab", HTTP_404_NOT_FOUND);
-      }
-
-      const assessment = await prisma.assessment.create({
-        data: {
-          tabId,
-          subtabId: contentSubtab.subtab_id,
-          title,
-          type,
-          isImmediateFeedback: false,
-        },
-      });
-
-      return ApiSuccess(res, assessment, `${type} created successfully`, HTTP_201_CREATED);
+    // Add tabId or subtabId
+    if (tabId) {
+      assessmentData.tabId = tabId;
+    }
+    if (subtabId) {
+      assessmentData.subtabId = subtabId;
     }
 
-    return ApiError(res, "Unhandled assessment type", HTTP_400_BAD_REQUEST);
+    const assessment = await prisma.assessment.create({
+      data: assessmentData
+    });
+
+    logger.info(`Empty assessment created: ${assessment.assessment_id}`);
+
+    return ApiSuccess(
+      res,
+      { assessment_id: assessment.assessment_id, title: assessment.title, type: assessment.type },
+      "Empty assessment created. Use the assessment_id to add questions.",
+      HTTP_201_CREATED
+    );
+
   } catch (err) {
     logger.error("Create Assessment Error:", err);
     return ApiError(res, "Failed to create assessment", HTTP_500_INTERNAL_SERVER_ERROR);

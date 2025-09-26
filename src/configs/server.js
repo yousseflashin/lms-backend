@@ -8,14 +8,14 @@ const connect_database = require("./db");
 const logger = require("./logger");
 const { ApiError } = require("../utils/apiResponse");
 const { HTTP_404_NOT_FOUND } = require("../utils/statusCodes");
-//const prisma = require("./prismaClient");
+const prisma = require("./prismaClient");
 const { connectProducer, createTopics } = require("./kafka");  // ✅ include createTopics
 const { startWorker } = require("../workers/videoProcessorWorker");
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
 const isAuthenticated = require("../middlewares/isAuthenticated");
-const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3001;
+const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3006;
 
 // ---- middlewares ----
 app.use((req, res, next) => {
@@ -97,10 +97,11 @@ app.listen(ADMIN_SERVER_PORT, "127.0.0.1", async () => {
     // ✅ Connect DB
     await connect_database();
 
-    // ✅ Start worker
+    // ✅ Start video worker
     startWorker().catch(err => {
       logger.error("Video worker failed to start", err);
     });
+
   } catch (err) {
     logger.error("Startup error:", err);
     process.exit(1);
@@ -117,10 +118,21 @@ process.on("uncaughtException", (err) => {
 });
 
 process.on("SIGINT", async () => {
-  if (prisma) {
-    await prisma.$disconnect();
+  logger.info("Received SIGINT, shutting down gracefully...");
+
+  try {
+    // Disconnect Prisma
+    if (prisma) {
+      await prisma.$disconnect();
+      logger.info("Database disconnected");
+    }
+
+    logger.info("Graceful shutdown completed");
+    process.exit(0);
+  } catch (error) {
+    logger.error("Error during shutdown:", error);
+    process.exit(1);
   }
-  process.exit(0);
 });
 
 module.exports = app;

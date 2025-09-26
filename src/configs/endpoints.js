@@ -9,8 +9,9 @@ const PAYMENTTRANSACTIONS = `${VERSION}/paymentTransactions`;
 const USERS = `${VERSION}/users`;
 const TAB = `${VERSION}/tab`;
 const SUBTAB = `${VERSION}/subtab`;
-const ASSESSMENT = `${VERSION}/assessment`;
+const ASSESSMENT = `${VERSION}/assessments`;
 const QUESTION = `${VERSION}/question`;
+const OPTION = `${VERSION}/options`;
 
 module.exports = {
   AUTH,
@@ -25,4 +26,5 @@ module.exports = {
   SUBTAB,
   ASSESSMENT,
   QUESTION,
+  OPTION,
 };

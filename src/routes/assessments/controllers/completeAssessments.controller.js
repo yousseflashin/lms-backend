@@ -28,6 +28,15 @@ const completeAssessment = async (req, res) => {
       return ApiError(res, "assessmentId is required", HTTP_400_BAD_REQUEST);
     }
 
+    // Check if assessment is TEST type
+    const assessment = await prisma.assessment.findUnique({ where: { assessment_id: assessmentId } });
+    if (!assessment) {
+      return ApiError(res, "Assessment not found", HTTP_400_BAD_REQUEST);
+    }
+    if (assessment.type !== "TEST") {
+      return ApiError(res, "This endpoint is only available for TEST assessments", HTTP_400_BAD_REQUEST);
+    }
+
     // load assessment questions
     const questions = await prisma.question.findMany({
       where: { assessmentId },

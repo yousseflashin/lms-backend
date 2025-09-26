@@ -14,9 +14,11 @@ const tabRouter = require("../routes/tabs/tabsRouter.js");
 const subtabRouter = require("../routes/subtabs/subtabsRouter.js");
 const assessmentsRouter = require("../routes/assessments/assessmentsRouter.js");
 const questionRouter = require("../routes/questions/questionRouter.js");
+const optionsRouter = require("../routes/options/optionsRouter.js");
 
 mainRouter.use(endpoints.ASSESSMENT, assessmentsRouter);
 mainRouter.use(endpoints.QUESTION, questionRouter);
+mainRouter.use(endpoints.OPTION, optionsRouter);
 mainRouter.use(endpoints.AUTH, auth);
 mainRouter.use(endpoints.LECTURE, lecturesRoutes);
 mainRouter.use(endpoints.CHAPTER, chapter);

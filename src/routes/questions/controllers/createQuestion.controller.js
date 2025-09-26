@@ -9,24 +9,25 @@ const logger = require("../../../configs/logger");
 const path = require("path");
 const fs = require("fs/promises");
 const { getImageFolder } = require("../../../utils/storageCreation");
+const { updateAssessmentReadiness } = require("../../../utils/assessmentValidation");
 
+/**
+ * Create question ONLY (Clean Architecture)
+ * Body: {
+ *   assessmentId: string,
+ *   text: string
+ * }
+ * 
+ * Next steps after creating question:
+ * 1. Use /api/options/add-option to add options to this question
+ * 2. Use /api/options/set-correct to mark the correct option
+ */
 const createQuestion = async (req, res) => {
   try {
-    const { assessmentId, text, order, scoreValue = 1 } = req.body;
+    const { assessmentId, text } = req.body;
 
     if (!assessmentId || !text) {
       return ApiError(res, "assessmentId and text are required", HTTP_400_BAD_REQUEST);
-    }
-
-    // Parse options if provided as JSON string
-    let parsedOptions = [];
-    if (req.body.options) {
-      try {
-        parsedOptions = JSON.parse(req.body.options);
-      } catch (err) {
-        logger.warn("Invalid JSON for options field");
-        return ApiError(res, "Invalid options format", HTTP_400_BAD_REQUEST);
-      }
     }
 
     // Verify assessment exists
@@ -37,24 +38,12 @@ const createQuestion = async (req, res) => {
       return ApiError(res, "Assessment not found", HTTP_400_BAD_REQUEST);
     }
 
-    // Create question (without image first)
+    // Create question WITHOUT options (clean separation)
     let question = await prisma.question.create({
       data: {
         assessmentId,
         text,
-        order: order ? Number(order) : null,
-        scoreValue: Number(scoreValue) || 1,
-        options:
-          parsedOptions.length > 0
-            ? {
-              create: parsedOptions.map((o) => ({
-                text: o.text,
-                isCorrect: !!o.isCorrect,
-              })),
-            }
-            : undefined,
       },
-      include: { options: true },
     });
 
     // If image is uploaded
@@ -73,7 +62,6 @@ const createQuestion = async (req, res) => {
         question = await prisma.question.update({
           where: { question_id: question.question_id },
           data: { imageUrl: finalRelative },
-          include: { options: true },
         });
       } catch (err) {
         logger.error(`Question image move error: ${err.message}`);
@@ -81,7 +69,12 @@ const createQuestion = async (req, res) => {
       }
     }
 
-    return ApiSuccess(res, question, "Question created successfully", HTTP_201_CREATED);
+    // Update assessment readiness status (async, don't wait)
+    updateAssessmentReadiness(assessmentId).catch(err =>
+      logger.error('Failed to update assessment readiness:', err)
+    );
+
+    return ApiSuccess(res, question, "Question created successfully. Use /api/options/add-option to add options.", HTTP_201_CREATED);
   } catch (err) {
     logger.error("Create Question Error:", err);
     return ApiError(res, "Failed to create question", HTTP_500_INTERNAL_SERVER_ERROR);

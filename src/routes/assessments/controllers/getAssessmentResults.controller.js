@@ -11,16 +11,16 @@ const logger = require("../../../configs/logger");
 
 /**
  * Get assessment results with role-based access control
- * 
+ *
  * Query Parameters:
  * - assessmentId (optional): Specific assessment ID
- * 
+ *
  * Access Rules:
  * - ADMIN: Can see all results, with or without assessmentId
  * - STUDENT: Can only see their own results
  *   - If assessmentId provided: Only that assessment result
  *   - If no assessmentId: All their assessment results
- * 
+ *
  * Auth: req.user.user_id, req.user.role
  */
 const getAssessmentResults = async (req, res) => {
@@ -32,17 +32,16 @@ const getAssessmentResults = async (req, res) => {
     // Build base query conditions
     let whereCondition = {};
 
-    if (userRole === 'STUDENT') {
+    if (userRole === "STUDENT") {
       // Students can only see their own results
       whereCondition.userId = userId;
     }
-    // Admin can see all results (no additional condition)
 
     if (assessmentId) {
       whereCondition.assessmentId = assessmentId;
     }
 
-    // Get assessment results with full details
+    // Fetch results with related data
     const results = await prisma.assessmentResult.findMany({
       where: whereCondition,
       include: {
@@ -52,8 +51,8 @@ const getAssessmentResults = async (req, res) => {
             firstName: true,
             lastName: true,
             email: true,
-            role: true
-          }
+            role: true,
+          },
         },
         assessment: {
           select: {
@@ -63,8 +62,8 @@ const getAssessmentResults = async (req, res) => {
             timeType: true,
             durationMinutes: true,
             isImmediateFeedback: true,
-            solutionVideoUrl: true
-          }
+            solutionVideoUrl: true,
+          },
         },
         session: {
           select: {
@@ -73,27 +72,31 @@ const getAssessmentResults = async (req, res) => {
             submittedAt: true,
             timeUpAt: true,
             status: true,
-            totalDurationMinutes: true
-          }
-        }
+            totalDurationMinutes: true,
+          },
+        },
       },
       orderBy: [
-        { submittedAt: 'desc' },
-        { scoreObtained: 'desc' }
-      ]
+        {
+          session: {
+            submittedAt: "desc",
+          },
+        },
+        {
+          scoreObtained: "desc",
+        },
+      ],
     });
 
-    // If specific assessment requested, also get the questions and answers
+    // If specific assessment requested, include detailed answers
     let detailedResults = results;
 
     if (assessmentId && results.length > 0) {
-      // Get questions and user answers for detailed view
       detailedResults = await Promise.all(
         results.map(async (result) => {
+          // Get answers linked to the same session
           const answers = await prisma.answer.findMany({
-            where: {
-              sessionId: result.sessionId,
-            },
+            where: { sessionId: result.sessionId },
             include: {
               question: {
                 select: {
@@ -101,77 +104,97 @@ const getAssessmentResults = async (req, res) => {
                   text: true,
                   imageUrl: true,
                   order: true,
-                  scoreValue: true
-                }
+                  scoreValue: true,
+                },
               },
-              selectedOption: {
+              option: {
                 select: {
                   option_id: true,
                   text: true,
                   imageUrl: true,
-                  isCorrect: true
-                }
-              }
+                  isCorrect: true,
+                },
+              },
             },
             orderBy: {
-              question: { order: 'asc' }
-            }
+              question: { order: "asc" },
+            },
           });
 
-          // Get correct answers for comparison (if admin or immediate feedback)
+          // Get correct answers (only for ADMIN or immediate feedback assessments)
           let correctAnswers = null;
-          if (userRole === 'ADMIN' || result.assessment.isImmediateFeedback) {
+          if (userRole === "ADMIN" || result.assessment.isImmediateFeedback) {
             correctAnswers = await prisma.option.findMany({
               where: {
                 question: { assessmentId },
-                isCorrect: true
+                isCorrect: true,
               },
               include: {
                 question: {
                   select: {
                     question_id: true,
                     text: true,
-                    order: true
-                  }
-                }
-              }
+                    order: true,
+                  },
+                },
+              },
             });
           }
 
           return {
             ...result,
             answers,
-            correctAnswers
+            correctAnswers,
           };
         })
       );
     }
 
-    // Format response based on user role
+    // Prepare response summary
     const responseData = {
       results: detailedResults,
       summary: {
         totalResults: results.length,
-        ...(userRole === 'ADMIN' && {
-          avgScore: results.length > 0
-            ? results.reduce((sum, r) => sum + (r.scoreObtained / r.maxScore * 100), 0) / results.length
-            : 0,
-          passCount: results.filter(r => (r.scoreObtained / r.maxScore * 100) >= 60).length,
-          failCount: results.filter(r => (r.scoreObtained / r.maxScore * 100) < 60).length
-        })
+        ...(userRole === "ADMIN" && {
+          avgScore:
+            results.length > 0
+              ? Number(
+                (
+                  results.reduce(
+                    (sum, r) => sum + (r.scoreObtained / r.maxScore) * 100,
+                    0
+                  ) / results.length
+                ).toFixed(2)
+              )
+              : 0,
+          passCount: results.filter(
+            (r) => (r.scoreObtained / r.maxScore) * 100 >= 60
+          ).length,
+          failCount: results.filter(
+            (r) => (r.scoreObtained / r.maxScore) * 100 < 60
+          ).length,
+        }),
       },
       filters: {
         assessmentId: assessmentId || null,
         userRole,
-        userId: userRole === 'STUDENT' ? userId : null
-      }
+        userId: userRole === "STUDENT" ? userId : null,
+      },
     };
 
-    return ApiSuccess(res, responseData, "Assessment results retrieved successfully", HTTP_200_SUCCESS);
-
+    return ApiSuccess(
+      res,
+      responseData,
+      "Assessment results retrieved successfully",
+      HTTP_200_SUCCESS
+    );
   } catch (err) {
     logger.error("Get Assessment Results Error:", err);
-    return ApiError(res, "Failed to retrieve assessment results", HTTP_500_INTERNAL_SERVER_ERROR);
+    return ApiError(
+      res,
+      "Failed to retrieve assessment results",
+      HTTP_500_INTERNAL_SERVER_ERROR
+    );
   }
 };
 

@@ -71,7 +71,7 @@ const isEnrolled = async (req, res, next) => {
       where: {
         userId: req.user.user_id,
         lectureId: lecture.lecture_id,
-        status: { in: ["ACTIVE", "APPROVED", "GRANTED"] },
+        status: "ACTIVE",
         expiresAt: { gt: new Date() },
       },
     });

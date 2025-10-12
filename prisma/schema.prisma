@@ -51,6 +51,11 @@ enum TimeType {
   INTERVAL_AND_DURATION // Available during time period AND has time limit
 }
 
+enum publishStatus {
+  PUBLISHED
+  UNPUBLISHED
+}
+
 enum SessionStatus {
   IN_PROGRESS
   SUBMITTED
@@ -73,6 +78,13 @@ enum SubtabRole {
   CONTENT // Admin adds assessment or content
   ANSWERS // Generated automatically, read-only for users
   SOLUTION_VIDEO // Admin uploads solution videos
+}
+
+enum videoStatus {
+  PENDING
+  READY
+  COMPLETED
+  FAILED
 }
 
 // ===== Models =====
@@ -160,14 +172,16 @@ model Chapter {
 
 // Lecture model
 model Lecture {
-  lecture_id  String   @id @default(uuid())
-  chapterId   String
-  title       String
-  description String?
-  coverPhoto  String?
-  priceCents  Int?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  lecture_id    String        @id @default(uuid())
+  chapterId     String
+  title         String
+  publishStatus publishStatus @default(UNPUBLISHED)
+  readyStatus   Boolean       @default(false)
+  description   String?
+  coverPhoto    String?
+  priceCents    Int?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   chapter     Chapter      @relation(fields: [chapterId], references: [chapter_id])
   enrollments Enrollment[]
@@ -183,6 +197,7 @@ model Tab {
   lectureId   String
   title       String
   type        TabType      @default(NORMAL) // NEW: NORMAL, EXAM_QUIZ
+  readyStatus Boolean      @default(false)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   subtabs     Subtab[]
@@ -192,14 +207,15 @@ model Tab {
 
 // Subtabs model
 model Subtab {
-  subtab_id String     @id @default(uuid())
-  Tab_id    String
-  title     String
-  role      SubtabRole @default(CONTENT) // NEW: CONTENT, ANSWERS, SOLUTION_VIDEO
-  videoUrl  String?
-  text      String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  subtab_id             String       @id @default(uuid())
+  Tab_id                String
+  title                 String
+  role                  SubtabRole   @default(CONTENT) // NEW: CONTENT, ANSWERS, SOLUTION_VIDEO
+  videoProcessingStatus videoStatus?
+  videoUrl              String?
+  text                  String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
 
   attachments Attachment[]
   assessments Assessment[]
@@ -426,6 +442,7 @@ model Enrollment {
   enrollment_id String           @id @default(uuid())
   userId        String
   lectureId     String
+  limitInDays   Int?             @default(8)
   status        EnrollmentStatus @default(PENDING)
   orderItemId   String?
   grantedAt     DateTime?

@@ -10,7 +10,7 @@ const { RENDITIONS, HLS_SEG_TIME, PLAYLIST_NAME, SEGMENT_BASENAME } = require('.
 const { normalizeDims, ffprobeDuration } = require('../../utils/ffmpegHelpers');
 const { parsePlaylist, scanSegments, lastSegmentIndex, isRenditionComplete } = require('../../utils/playlistHelpers');
 const { acquireLock, releaseLock } = require('../../utils/lockHelpers');
-const { markLectureReady, markLectureDone } = require('../../utils/dbHelpers');
+const { markSubtabReady, markSubtabDone } = require('../../utils/dbHelpers');
 
 // ------- Master playlist -------
 async function writeMasterPlaylist(outDir, renditions) {
@@ -48,12 +48,12 @@ async function transcodeToHlsProgressive(inputPath, meta) {
   if (isRenditionComplete(lowestDir)) {
     completed.push(lowest);
     await writeMasterPlaylist(outDir.absolutePath, completed);
-    await markLectureReady(meta.lectureId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
+    await markSubtabReady(meta.subtabId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
   } else {
     await transcodeRendition(inputPath, outDir.absolutePath, lowest, mediaDuration, expectedSegs);
     completed.push(lowest);
     await writeMasterPlaylist(outDir.absolutePath, completed);
-    await markLectureReady(meta.lectureId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
+    await markSubtabReady(meta.subtabId, path.join(outDir.relativePath, 'master.m3u8'), mediaDuration);
   }
 
   // Other renditions in parallel
@@ -78,7 +78,7 @@ async function transcodeToHlsProgressive(inputPath, meta) {
   }));
 
   if (completed.length === renditions.length) {
-    await markLectureDone(meta.lectureId);
+     await markSubtabDone(meta.subtabId);
   }
 
   return path.join(outDir.relativePath, 'master.m3u8');

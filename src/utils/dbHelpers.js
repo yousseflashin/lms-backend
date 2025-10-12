@@ -1,28 +1,28 @@
 const prisma = require('../configs/prismaClient');
 const logger = require('../configs/logger');
 
-async function markLectureReady(lectureId, masterUrl, durationSec) {
+async function markSubtabReady(subtab_id, masterUrl, durationSec) {
   try {
-    await prisma.lecture.update({
-      where: { lecture_id: lectureId },
-      data: { videoProcessState: 'ready', durationSec: Math.round(durationSec) },
+    await prisma.subtab.update({
+      where: { subtab_id },
+      data: { videoProcessingStatus: 'ready'},
     });
-    logger.info(`[DB] Lecture ${lectureId} marked ready.`);
+    logger.info(`[DB] Subtab ${subtab_id} marked ready.`);
   } catch (e) {
-    logger.error(`[DB] Failed to update Lecture ${lectureId}: ${e.message}`);
+    logger.error(`[DB] Failed to update Subtab ${subtab_id}: ${e.message}`);
   }
 }
 
-async function markLectureDone(lectureId) {
+async function markSubtabDone(subtab_id) {
   try {
-    await prisma.lecture.update({
-      where: { lecture_id: lectureId },
-      data: { videoProcessState: 'done' },
+    await prisma.subtab.update({
+      where: { subtab_id   },
+      data: { videoProcessingStatus: 'done' },
     });
-    logger.info(`[DB] Lecture ${lectureId} marked done.`);
+    logger.info(`[DB] Subtab ${subtab_id} marked done.`);
   } catch (e) {
-    logger.error(`[DB] Failed to finalize Lecture ${lectureId}: ${e.message}`);
+    logger.error(`[DB] Failed to finalize Subtab ${subtab_id}: ${e.message}`);
   }
 }
 
-module.exports = { markLectureReady, markLectureDone };
+module.exports = { markSubtabReady, markSubtabDone };

@@ -13,7 +13,7 @@ const listLectures = async (req, res) => {
       lecture_id,
       chapter_id,
       title,
-      purchasable, // ❌ doesn’t exist in your model, remove if not needed
+      publishStatus="PUBLISHED",
       min_price,
       max_price,
       created_from,
@@ -43,6 +43,8 @@ const listLectures = async (req, res) => {
     // ---- Lecture filters ----
     const lectureFilters = {};
     if (lecture_id) lectureFilters.lecture_id = lecture_id; // Prisma expects "lecture_id" because model field is "lecture_id"
+    if (publishStatus) lectureFilters.publishStatus = publishStatus; // ✅ fixed    
+    
     if (chapter_id) lectureFilters.chapterId = chapter_id; // ✅ fixed
     if (title) lectureFilters.title = { contains: title, mode: "insensitive" };
     if (min_price || max_price) {

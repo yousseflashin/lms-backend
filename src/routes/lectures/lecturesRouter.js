@@ -10,7 +10,12 @@ const listLectures = require('./controllers/getLecture.controller');
 const deleteLecture = require('./controllers/deleteLecture.controller');
 const updateLecture = require('./controllers/updateLecture.controller');
 const listEnrollments = require('./controllers/enrollmentLectrue.controller');
+const markCompleteController = require('./controllers/markComplete.controller');
+const updateLimitController = require('./controllers/updateLimit.controller');
 
+// Mark lecture as complete
+lectureRouter.post('/mark-complete', isAdmin, markCompleteController);
+lectureRouter.post('/update-limit', isAdmin, updateLimitController);
 lectureRouter.post('/create', isAdmin, uploadHandling(upload.single("cover_photo")), createLecture);
 lectureRouter.get('/', listLectures);
 lectureRouter.delete('/:id', isAdmin, deleteLecture);

@@ -20,7 +20,13 @@ const updateOrderStatusController = async (req, res) => {
     const approverId = req.user.user_id;
     const order = await prisma.order.findUnique({
       where: { order_id: orderId },
-      include: { orderItems: true },
+      include: {
+        orderItems: {
+          include: {
+            enrollments: true, // include related enrollments to access limitInDays
+          },
+        },
+      },
     });
 
     if (!order) {
@@ -71,21 +77,38 @@ const updateOrderStatusController = async (req, res) => {
       }
 
       // 3. Update enrollment statuses
-      let enrollmentStatusUpdate = null;
       if (status === "APPROVED") {
-        enrollmentStatusUpdate = { status: "ACTIVE", grantedAt: new Date() };
-      } else if (status === "REJECTED") {
-        enrollmentStatusUpdate = { status: "REJECTED", grantedAt: null };
-      } else if (status === "CANCELLED") {
-        enrollmentStatusUpdate = { status: "SUSPENDED" };
-      }
+        const grantedAt = new Date();
 
-      if (enrollmentStatusUpdate) {
+        for (const item of order.orderItems) {
+          for (const enrollment of item.enrollments) {
+            const limit = enrollment.limitInDays ?? 8;
+            const expiresAt = new Date(grantedAt);
+            expiresAt.setDate(grantedAt.getDate() + limit);
+
+            await tx.enrollment.update({
+              where: { enrollment_id: enrollment.enrollment_id },
+              data: {
+                status: "ACTIVE",
+                grantedAt,
+                expiresAt,
+              },
+            });
+          }
+        }
+      } else if (status === "REJECTED") {
         await tx.enrollment.updateMany({
           where: {
             orderItemId: { in: order.orderItems.map((item) => item.order_item_id) },
           },
-          data: enrollmentStatusUpdate,
+          data: { status: "REJECTED", grantedAt: null, expiresAt: null },
+        });
+      } else if (status === "CANCELLED") {
+        await tx.enrollment.updateMany({
+          where: {
+            orderItemId: { in: order.orderItems.map((item) => item.order_item_id) },
+          },
+          data: { status: "SUSPENDED" },
         });
       }
 

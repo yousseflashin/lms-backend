@@ -10,15 +10,22 @@ const logger = require("../../../configs/logger");
 const updateTab = async (req, res) => {
   try {
     const { tabId } = req.params;
-    const { title } = req.body;
+    const { title, readyStatus } = req.body;
 
-    if (!title) {
-      return ApiError(res, "Title is required", HTTP_400_BAD_REQUEST);
+    if (!tabId) {
+      return ApiError(res, "tabId is required", HTTP_400_BAD_REQUEST);
+    }
+    let updatedData = {};
+    if (title) {
+      updatedData.title = title;
+    }
+    if (readyStatus) {
+      updatedData.readyStatus = readyStatus;
     }
 
     const tab = await prisma.tab.update({
       where: { tab_id: tabId },
-      data: { title },
+      data: updatedData,
     });
 
     return ApiSuccess(res, tab, "Tab updated successfully");

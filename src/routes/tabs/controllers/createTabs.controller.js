@@ -34,13 +34,30 @@ const createTab = async (req, res) => {
       const secondTitle = "See Your Answers";
       const thirdTitle = tab.type === "QUIZ" ? "Solve the Quiz" : "Solve the Exam";
 
-      await prisma.subtab.createMany({
+      const createdSubtabs = await prisma.subtab.createMany({
         data: [
           { Tab_id: tab.tab_id, title: firstTitle, role: "CONTENT" },
           { Tab_id: tab.tab_id, title: secondTitle, role: "ANSWERS" },
           { Tab_id: tab.tab_id, title: thirdTitle, role: "SOLUTION_VIDEO" },
         ],
       });
+
+      // Fetch the CONTENT subtab
+      const contentSubtab = await prisma.subtab.findFirst({
+        where: { Tab_id: tab.tab_id, role: "CONTENT" },
+      });
+
+      // Auto-create Assessment for the CONTENT subtab
+      if (contentSubtab) {
+        await prisma.assessment.create({
+          data: {
+            tabId: tab.tab_id,
+            subtabId: contentSubtab.subtab_id,
+            title: `${tab.type}`,
+            type: tab.type
+          },
+        });
+      }
     }
 
     return ApiSuccess(res, tab, "Tab created successfully", HTTP_201_CREATED);

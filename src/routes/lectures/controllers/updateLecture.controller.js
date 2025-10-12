@@ -4,6 +4,7 @@ const { ApiError, ApiSuccess } = require("../../../utils/apiResponse");
 const {
   HTTP_200_SUCCESS,
   HTTP_404_NOT_FOUND,
+  HTTP_400_BAD_REQUEST,
   HTTP_500_INTERNAL_SERVER_ERROR,
 } = require("../../../utils/statusCodes");
 const prisma = require("../../../configs/prismaClient");
@@ -17,12 +18,28 @@ const isNonEmpty = (value) =>
 const updateLecture = async (req, res) => {
   try {
     const lecture_id = req.params.id;
-    const { title, description, durationSec, priceCents, purchasable, removeCover } =
+    const { title, description, durationSec, priceCents, purchasable, removeCover, publishStatus } =
       req.body;
 
-    const lecture = await prisma.lecture.findUnique({ where: { lecture_id } });
+    const lecture = await prisma.lecture.findUnique({
+      where: { lecture_id },
+      include: { tabs: true },
+    });
+
     if (!lecture) {
       return ApiError(res, "Lecture not found.", HTTP_404_NOT_FOUND);
+    }
+
+    // ✅ If trying to publish, check all tabs are ready
+    if (publishStatus === "PUBLISHED") {
+      const allTabsReady = lecture.tabs.length > 0 && lecture.tabs.every((tab) => tab.readyStatus);
+      if (!allTabsReady) {
+        return ApiError(
+          res,
+          "Cannot publish lecture. All tabs must have readyStatus = true before publishing.",
+          HTTP_400_BAD_REQUEST
+        );
+      }
     }
 
     // Build update data dynamically
@@ -31,7 +48,7 @@ const updateLecture = async (req, res) => {
       ...(isNonEmpty(description) && { description }),
       ...(isNonEmpty(durationSec) && { durationSec }),
       ...(isNonEmpty(priceCents) && { priceCents }),
-      ...(typeof purchasable === "boolean" ? { purchasable } : {}), // allow boolean false
+      ...(isNonEmpty(publishStatus) && { publishStatus }),
     };
 
     // ✅ Handle cover image update/removal
@@ -52,7 +69,7 @@ const updateLecture = async (req, res) => {
         // Delete old cover if exists
         if (lecture.coverPhoto) {
           const oldPath = path.join(process.cwd(), lecture.coverPhoto);
-          fs.unlink(oldPath).catch(() => { });
+          fs.unlink(oldPath).catch(() => {});
         }
 
         updateData.coverPhoto = finalRelative;
@@ -62,12 +79,12 @@ const updateLecture = async (req, res) => {
     } else if (removeCover === "true" || removeCover === true) {
       if (lecture.coverPhoto) {
         const oldPath = path.join(process.cwd(), lecture.coverPhoto);
-        fs.unlink(oldPath).catch(() => { });
+        fs.unlink(oldPath).catch(() => {});
       }
       updateData.coverPhoto = null;
     }
 
-    // Update lecture
+    // ✅ Update lecture
     const updatedLecture = await prisma.lecture.update({
       where: { lecture_id },
       data: updateData,

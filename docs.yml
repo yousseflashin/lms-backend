@@ -4,11 +4,11 @@ info:
   version: 2.3.0
   description: |
     Comprehensive API for LMS Chemistry platform with Clean Assessment Architecture
-    
+
     ## 🎯 Clean Assessment Workflow
-    
+
     The platform now uses a clean, step-by-step approach for creating assessments:
-    
+
     ### 1. Create Empty Assessment
     ```
     POST /api/assessments/create
@@ -19,7 +19,7 @@ info:
     }
     → Returns: assessment_id
     ```
-    
+
     ### 2. Create Question (Clean - No Options)
     ```
     POST /api/question/create
@@ -29,7 +29,7 @@ info:
     }
     → Returns: question_id
     ```
-    
+
     ### 3. Add Options (Text, Image, or Both)
     ```
     POST /api/options/add-option
@@ -38,14 +38,14 @@ info:
       "text": "Water"
     }
     → Returns: option_id, isCorrect: false
-    
+
     POST /api/options/add-option (with image file)
     Form Data: {
       "questionId": "question_id_from_step_2",
       "image": [uploaded file]
     }
     → Returns: option_id, isCorrect: false
-    
+
     POST /api/options/add-option (with text + image)
     Form Data: {
       "questionId": "question_id_from_step_2",
@@ -54,7 +54,7 @@ info:
     }
     → Returns: option_id, isCorrect: false
     ```
-    
+
     ### 4. Set Correct Option (Smart)
     ```
     POST /api/options/set-correct
@@ -65,7 +65,7 @@ info:
     → Automatically sets ALL other options to false
     → Sets specified option to true
     ```
-    
+
     ### 5. Add Time Settings (Optional)
     ```
     PATCH /api/assessments/{assessmentId}
@@ -74,16 +74,16 @@ info:
       "durationMinutes": 60
     }
     ```
-    
+
     ## 📋 Key Simplifications
-    
+
     ### Options Management
     - **All options default to `isCorrect: false`** - no confusion during creation
     - **Only `/api/options/set-correct` changes correctness** - centralized control
     - **Proper file upload support** - like questions, uses multipart/form-data for images
     - **Single endpoint** - removed duplicate `/api/options/create`, only `/api/options/add-option` exists
     - **Unified GET endpoint** - `/api/options` handles all retrieval scenarios
-    
+
     ## 📋 Platform Features
     - Authentication & User Management
     - Course & Chapter Management  
@@ -483,16 +483,16 @@ paths:
       summary: Get all educational years
       description: |
         Retrieves a paginated list of educational years with filtering and sorting options.
-        
+
         ### Features:
         - Filter by status, title, or date range
         - Pagination support
         - Sorting options
         - Includes count of associated courses
-        
+
         ### Default Sorting:
         - Active years first, then by start date (newest first)
-        
+
       tags: [Educational Years]
       parameters:
         - in: query
@@ -561,17 +561,17 @@ paths:
       summary: Update educational year (Admin only)
       description: |
         Updates an existing educational year with the provided details.
-        
+
         ### Updateable Fields:
         - `title`: Name of the educational year
         - `grade`: Grade value associated with the year
         - `courseId`: Relink the year to a different course
-        
+
         ### Notes:
         - Only administrators can update educational years
         - Cannot update if there are active courses in the year
         - Status changes may affect associated courses
-        
+
       tags: [Educational Years]
       parameters:
         - in: path
@@ -635,7 +635,6 @@ paths:
                     type: string
                     example: "Cannot update year with active courses"
 
-
   /api/year/delete-ed-year/{id}:
     delete:
       security:
@@ -643,12 +642,12 @@ paths:
       summary: Delete educational year (Admin only)
       description: |
         Permanently deletes an educational year and all its associated data.
-        
+
         ### Important Notes:
         - This action is irreversible
         - Can only delete years with no associated courses
         - All related data will be permanently removed
-        
+
       tags: [Educational Years]
       parameters:
         - in: path
@@ -692,7 +691,6 @@ paths:
                   message:
                     type: string
                     example: "Educational year not found"
-
 
   # ===== COURSES ENDPOINTS =====
   /api/course/create-ed-course:
@@ -902,7 +900,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
               properties:
@@ -916,6 +914,10 @@ paths:
                   type: integer
                   example: 1
                   description: Order for sorting
+                cover_photo:
+                  type: string
+                  format: binary
+                  description: Chapter cover image (optional)
               required:
                 - yearId
                 - title
@@ -1047,19 +1049,26 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
               properties:
-                courseId:
+                yearId:
                   type: string
-                  example: "course-id-123"
+                  example: "year-id-123"
                 title:
                   type: string
                   example: "Updated Introduction to Alkanes"
                 order:
                   type: integer
                   example: 2
+                removeCover:
+                  type: boolean
+                  description: Set to true to remove current cover photo
+                cover_photo:
+                  type: string
+                  format: binary
+                  description: New cover image (optional)
       responses:
         "200":
           description: Chapter updated successfully
@@ -1110,28 +1119,28 @@ paths:
         Creates a new lecture with the provided details including chapter association, title, 
         description, pricing, and an optional cover photo. The lecture will be created with 
         default values for other fields which can be updated later.
-        
+
         ### Required Fields:
         - `chapter_id`: The ID of the parent chapter
         - `title`: The title of the lecture
         - `price_cents`: The price in the smallest currency unit (e.g., cents)
-        
+
         ### Optional Fields:
         - `description`: Detailed description of the lecture
         - `cover_photo`: An image file to be used as the lecture's cover photo
-        
+
         ### Notes:
         - Only administrators can create lectures
         - The cover photo will be uploaded to the server and the path will be stored
         - The lecture will be created with default values for other fields
-        
+
         ### Default Values:
         - `duration_seconds`: 0 (can be updated later)
         - `purchasable`: true
         - `is_free`: false
         - `order_index`: Next available index in the chapter
         - `status`: 'draft'
-        
+
       tags: [Lectures]
       security:
         - BearerAuth: []
@@ -1219,7 +1228,6 @@ paths:
                   message:
                     type: string
                     example: "Unsupported file type. Only JPG and PNG are allowed"
-      
 
   # ===== LECTURES ENDPOINT =====
   /api/lecture:
@@ -1227,18 +1235,19 @@ paths:
       summary: Get all lectures
       description: |
         Retrieves a paginated list of lectures with filtering and sorting options.
-        
+
         ### Filtering Options:
-        - Filter by lecture ID, title, or description
-        - Filter by chapter ID or course ID
-        - Filter by creation or update date ranges
-        
+        - Filter by lecture ID, chapter ID, or publish status
+        - Filter by title (case-insensitive contains)
+        - Filter by price range (min_price, max_price in cents)
+        - Filter by creation date ranges
+        - Filter by enrollment user ID, status, and dates
+
         ### Pagination & Sorting:
         - Control page size and page number for pagination
         - Sort by any field with ascending or descending order
       tags: [Lectures]
-      security:
-        - BearerAuth: []
+      security: []
       parameters:
         - in: query
           name: lecture_id
@@ -1247,16 +1256,78 @@ paths:
             format: uuid
           description: Filter by specific lecture ID
         - in: query
-          name: chapterId
+          name: chapter_id
           schema:
             type: string
             format: uuid
           description: Filter by chapter ID
         - in: query
+          name: publishStatus
+          schema:
+            type: string
+            enum: [UNPUBLISHED, PUBLISHED]
+          description: Filter by publish status
+        - in: query
           name: title
           schema:
             type: string
           description: Filter by lecture title (case-insensitive contains)
+        - in: query
+          name: min_price
+          schema:
+            type: integer
+          description: Minimum price in cents
+        - in: query
+          name: max_price
+          schema:
+            type: integer
+          description: Maximum price in cents
+        - in: query
+          name: created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt >= created_from
+        - in: query
+          name: created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt <= created_to
+        - in: query
+          name: enrollment_userId
+          schema:
+            type: string
+          description: Filter by enrolled user ID
+        - in: query
+          name: enrollment_status
+          schema:
+            type: string
+          description: Filter by enrollment status
+        - in: query
+          name: enrollment_expires_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter by enrollment expiry >= from
+        - in: query
+          name: enrollment_expires_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter by enrollment expiry <= to
+        - in: query
+          name: enrollment_created_from
+          schema:
+            type: string
+            format: date-time
+          description: Filter by enrollment createdAt >= from
+        - in: query
+          name: enrollment_created_to
+          schema:
+            type: string
+            format: date-time
+          description: Filter by enrollment createdAt <= to
         - in: query
           name: page
           schema:
@@ -1273,14 +1344,14 @@ paths:
             default: 10
           description: Number of items per page
         - in: query
-          name: sortBy
+          name: sort_by
           schema:
             type: string
             enum: [createdAt, updatedAt, title, priceCents]
             default: createdAt
           description: Field to sort by
         - in: query
-          name: sortOrder
+          name: sort_order
           schema:
             type: string
             enum: [asc, desc]
@@ -1305,26 +1376,25 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-
   # ===== LECTURE ENROLLMENT ENDPOINTS =====
   /api/lecture/list-enrollments:
     get:
       summary: List lecture enrollments
       description: |
         Retrieves a paginated list of lecture enrollments with advanced filtering and sorting options.
-        
+
         ### Filtering Options:
         - **Enrollment ID**: Filter by specific enrollment ID
         - **User ID**: Filter enrollments for a specific user
         - **Lecture ID**: Filter enrollments for a specific lecture
         - **Status**: Filter by enrollment status (PENDING, ACTIVE, EXPIRED, CANCELLED)
         - **Date Ranges**: Filter by creation, grant, or expiration dates
-        
+
         ### Pagination & Sorting:
         - Control page size (1-100 items per page)
         - Navigate through pages of results
         - Sort by any field in ascending or descending order
-        
+
         ### Authentication:
         - Requires authentication
         - Admins can view all enrollments
@@ -1351,7 +1421,7 @@ paths:
             default: 1
           description: Page number for pagination
           example: 1
-          
+
         # Sorting parameters
         - in: query
           name: sort_by
@@ -1369,7 +1439,7 @@ paths:
             default: desc
           description: Sort order (ascending or descending)
           example: desc
-          
+
         # Filter parameters
         - in: query
           name: enrollment_id
@@ -1396,7 +1466,7 @@ paths:
           name: status
           schema:
             type: string
-            enum: [PENDING, ACTIVE, EXPIRED, CANCELLED]
+            enum: [REJECTED, PENDING, ACTIVE, SUSPENDED, COMPLETED]
           description: Filter by enrollment status
           example: "ACTIVE"
         - in: query
@@ -1461,6 +1531,204 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/lecture/mark-complete:
+    post:
+      summary: Mark lecture enrollment as complete (Admin only)
+      description: |
+        Marks a lecture enrollment as completed. This allows admins to manually complete an enrollment.
+      tags: [Lectures]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - enrollmentId
+              properties:
+                enrollmentId:
+                  type: string
+                  description: The enrollment ID to mark as complete
+                  example: "enrollment-id-123"
+      responses:
+        "200":
+          description: Enrollment marked as complete successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/lecture/update-limit:
+    post:
+      summary: Update enrollment time limit (Admin only)
+      description: |
+        Updates the time limit for a lecture enrollment. Can optionally apply the new limit to all enrollments.
+      tags: [Lectures]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - enrollmentId
+                - newLimitInDays
+              properties:
+                enrollmentId:
+                  type: string
+                  description: The enrollment ID to update
+                  example: "enrollment-id-123"
+                newLimitInDays:
+                  type: integer
+                  description: New time limit in days
+                  example: 30
+                applyToAll:
+                  type: boolean
+                  description: Apply this limit to all enrollments (optional)
+                  example: false
+      responses:
+        "200":
+          description: Enrollment limit updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/lecture/enrollments/{enrollmentId}/complete:
+    patch:
+      summary: Mark enrollment as completed
+      description: |
+        Marks a lecture enrollment as completed. This endpoint allows admins to manually mark an enrollment as completed.
+
+        ### Authorization:
+        - Requires ADMIN role
+        - Only admins can mark enrollments as completed
+
+        ### Behavior:
+        - Changes enrollment status to COMPLETED
+        - Sets completedAt timestamp to current time
+        - Updates updatedAt timestamp
+      tags: [Lecture Enrollments]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: enrollmentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of the enrollment to mark as completed
+          example: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        "200":
+          description: Enrollment marked as completed successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LectureEnrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/lecture/enrollments/{enrollmentId}/status:
+    patch:
+      summary: Update enrollment status
+      description: |
+        Updates the status of a lecture enrollment. This endpoint allows admins to change enrollment status for management purposes.
+
+        ### Authorization:
+        - Requires ADMIN role
+        - Only admins can update enrollment status
+
+        ### Available Statuses:
+        - **REJECTED**: Permanently blocks re-enrollment attempts
+        - **PENDING**: Enrollment is pending approval
+        - **ACTIVE**: Enrollment is active and accessible
+        - **SUSPENDED**: Temporarily suspended, allows retry after admin review
+        - **COMPLETED**: Enrollment is completed
+
+        ### Behavior:
+        - Updates enrollment status to the specified value
+        - Updates updatedAt timestamp
+        - For COMPLETED status, also sets completedAt timestamp
+      tags: [Lecture Enrollments]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: enrollmentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of the enrollment to update
+          example: "123e4567-e89b-12d3-a456-426614174000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [REJECTED, PENDING, ACTIVE, SUSPENDED, COMPLETED]
+                  description: The new status for the enrollment
+                  example: "SUSPENDED"
+      responses:
+        "200":
+          description: Enrollment status updated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LectureEnrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ===== ASSESSMENTS ENDPOINTS =====
   /api/assessments/create:
     post:
@@ -1468,13 +1736,13 @@ paths:
       description: |
         Creates a basic empty assessment without questions or time settings.
         This is the first step in the clean assessment creation workflow.
-        
+
         Workflow:
         1. Create empty assessment (this endpoint) → get assessment_id
         2. Create questions with that assessment_id
         3. Set correct options for each question
         4. Update assessment with time settings when ready
-        
+
         Features:
         - Minimal setup - only title, type, and tab/subtab required
         - Returns assessment_id for question creation
@@ -1559,25 +1827,79 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/assessments:
+    get:
+      summary: Get assessments (Authenticated)
+      description: |
+        Retrieves assessments filtered by tabId or subtabId.
+        At least one of tabId or subtabId must be provided.
+      tags: [Assessments]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: tabId
+          schema:
+            type: string
+          description: Filter by tab ID (either tabId or subtabId required)
+          example: "tab-id-123"
+        - in: query
+          name: subtabId
+          schema:
+            type: string
+          description: Filter by subtab ID (either tabId or subtabId required)
+          example: "subtab-id-456"
+      responses:
+        "200":
+          description: Assessments retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        assessment_id:
+                          type: string
+                        title:
+                          type: string
+                        type:
+                          type: string
+                        timeType:
+                          type: string
+                        questions:
+                          type: array
+        "400":
+          description: Bad request - tabId or subtabId required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/assessments/{assessmentId}:
     patch:
       summary: Update assessment with time settings and options (Admin only)
       description: |
         Updates an assessment with comprehensive options including time settings and configuration.
         This is used after creating an empty assessment and adding questions.
-        
+
         **Time Type Options:**
         - **OPEN**: No time restrictions - students can take assessment anytime
         - **DURATION_ONLY**: Set maximum time to complete (requires durationMinutes)
         - **INTERVAL_ONLY**: Available within time window (requires startTime & endTime)
         - **INTERVAL_AND_DURATION**: Scheduled with time limit (requires all time fields)
-        
+
         **Update Capabilities:**
         - Basic info (title, type, feedback settings)
         - Time restrictions and scheduling
         - Solution video URL for reference
         - All fields are optional - update only what you need
-        
+
         **Automatic Validation:**
         - TEST assessments automatically have immediate feedback enabled
         - Assessment readiness is automatically updated after changes
@@ -1610,7 +1932,8 @@ paths:
                   description: "Assessment category - affects UI display and student expectations"
                 timeType:
                   type: string
-                  enum: [OPEN, INTERVAL_ONLY, DURATION_ONLY, INTERVAL_AND_DURATION]
+                  enum:
+                    [OPEN, INTERVAL_ONLY, DURATION_ONLY, INTERVAL_AND_DURATION]
                   example: "DURATION_ONLY"
                   description: |
                     Time management strategy:
@@ -1694,7 +2017,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1729,7 +2052,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1739,59 +2062,6 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/assessments:
-    get:
-      summary: Get assessments by tab or subtab
-      description: |
-        Retrieves assessments filtered by tabId or subtabId.
-        
-        **Admin Features:**
-        - Includes readiness validation information
-        - Shows question count and ready questions
-        - Displays any issues preventing readiness
-        
-        **Student Features:**
-        - Returns only assessments that are ready for use
-        - No readiness details exposed
-      tags: [Assessments]
-      security:
-        - BearerAuth: []
-      parameters:
-        - in: query
-          name: tabId
-          schema:
-            type: string
-          description: ID of the tab to filter assessments
-        - in: query
-          name: subtabId
-          schema:
-            type: string
-          description: ID of the subtab to filter assessments
-      responses:
-        "200":
-          description: List of assessments retrieved successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: "Assessments retrieved"
-                  data:
-                    type: array
-                    items:
-                      allOf:
-                        - $ref: '#/components/schemas/AssessmentWithTime'
-                        - type: object
-                          properties:
-                            readiness:
-                              $ref: '#/components/schemas/AssessmentReadiness'
-                              description: "Assessment readiness info (admin only)"
-  
   /api/assessments/submit-answer:
     post:
       summary: Submit an answer to a TEST assessment (Legacy - TEST only)
@@ -1841,8 +2111,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/assessments/complete:
     post:
       summary: Mark a TEST assessment as complete (Legacy - TEST only)
@@ -1870,7 +2140,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -1878,7 +2148,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   # ===== NEW SESSION-BASED ASSESSMENT ENDPOINTS =====
   /api/assessments/start:
@@ -1918,17 +2188,17 @@ paths:
                     type: object
                     properties:
                       assessment:
-                        $ref: '#/components/schemas/AssessmentWithTime'
+                        $ref: "#/components/schemas/AssessmentWithTime"
                       questions:
                         type: array
                         items:
-                          $ref: '#/components/schemas/QuestionWithOptions'
+                          $ref: "#/components/schemas/QuestionWithOptions"
                       session:
-                        $ref: '#/components/schemas/AssessmentSession'
+                        $ref: "#/components/schemas/AssessmentSession"
                       timeRemaining:
-                        $ref: '#/components/schemas/TimeRemaining'
+                        $ref: "#/components/schemas/TimeRemaining"
                       availability:
-                        $ref: '#/components/schemas/AssessmentAvailability'
+                        $ref: "#/components/schemas/AssessmentAvailability"
                   message:
                     type: string
                     example: "Assessment session started successfully"
@@ -1941,7 +2211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
                 example:
                   success: false
                   error: "Assessment starts in 10 minutes"
@@ -1978,17 +2248,17 @@ paths:
                     type: object
                     properties:
                       assessment:
-                        $ref: '#/components/schemas/AssessmentWithTime'
+                        $ref: "#/components/schemas/AssessmentWithTime"
                       questions:
                         type: array
                         items:
-                          $ref: '#/components/schemas/QuestionWithUserAnswer'
+                          $ref: "#/components/schemas/QuestionWithUserAnswer"
                       session:
-                        $ref: '#/components/schemas/AssessmentSession'
+                        $ref: "#/components/schemas/AssessmentSession"
                       timeRemaining:
-                        $ref: '#/components/schemas/TimeRemaining'
+                        $ref: "#/components/schemas/TimeRemaining"
                       progress:
-                        $ref: '#/components/schemas/AssessmentProgress'
+                        $ref: "#/components/schemas/AssessmentProgress"
                   message:
                     type: string
                     example: "Assessment session retrieved successfully"
@@ -2001,7 +2271,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/assessments/save-answer:
     post:
@@ -2047,7 +2317,7 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    $ref: '#/components/schemas/SavedAnswer'
+                    $ref: "#/components/schemas/SavedAnswer"
                   message:
                     type: string
                     example: "Answer saved successfully"
@@ -2062,7 +2332,7 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    $ref: '#/components/schemas/SavedAnswer'
+                    $ref: "#/components/schemas/SavedAnswer"
                   message:
                     type: string
                     example: "Answer updated successfully"
@@ -2075,7 +2345,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/assessments/submit:
     post:
@@ -2114,21 +2384,21 @@ paths:
                     type: object
                     properties:
                       assessment:
-                        $ref: '#/components/schemas/AssessmentWithTime'
+                        $ref: "#/components/schemas/AssessmentWithTime"
                       questions:
                         type: array
                         items:
-                          $ref: '#/components/schemas/QuestionWithCorrectAnswers'
+                          $ref: "#/components/schemas/QuestionWithCorrectAnswers"
                       session:
-                        $ref: '#/components/schemas/CompletedAssessmentSession'
+                        $ref: "#/components/schemas/CompletedAssessmentSession"
                       result:
-                        $ref: '#/components/schemas/AssessmentResult'
+                        $ref: "#/components/schemas/AssessmentResult"
                       questionResults:
                         type: array
                         items:
-                          $ref: '#/components/schemas/QuestionResult'
+                          $ref: "#/components/schemas/QuestionResult"
                       summary:
-                        $ref: '#/components/schemas/AssessmentSummary'
+                        $ref: "#/components/schemas/AssessmentSummary"
                   message:
                     type: string
                     example: "Assessment submitted successfully"
@@ -2141,7 +2411,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/assessments/admin/expire-session:
     post:
@@ -2215,20 +2485,20 @@ paths:
       summary: Get assessment results with role-based access
       description: |
         Retrieves assessment results with comprehensive role-based access control and detailed information.
-        
+
         **Access Rules:**
         - **ADMIN**: Can see all results, with or without assessmentId
         - **STUDENT**: Can only see their own results
           - If assessmentId provided: Only that assessment result
           - If no assessmentId: All their assessment results
-        
+
         **Detailed Results:**
         When specific assessmentId is provided, returns:
         - User answers for each question
         - Correct answers (if admin or immediate feedback enabled)
         - Question details and scoring
         - Complete assessment performance data
-        
+
         **Use Cases:**
         - Student viewing their completed assessment results
         - Admin reviewing student performance across assessments
@@ -2384,13 +2654,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: No results found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   # ===== CART ENDPOINTS =====
   /api/cart:
@@ -2412,7 +2682,7 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    $ref: '#/components/schemas/Cart'
+                    $ref: "#/components/schemas/Cart"
 
   /api/cart/add:
     post:
@@ -2449,8 +2719,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
-  
+                $ref: "#/components/schemas/SuccessResponse"
+
   /api/cart/remove:
     delete:
       summary: Remove item from cart
@@ -2481,7 +2751,246 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ===== PAYMENT TRANSACTIONS ENDPOINTS =====
+  /api/paymentTransactions/checkout:
+    post:
+      summary: Checkout order (Authenticated)
+      description: |
+        Creates an order from the user's cart and processes checkout.
+        Requires user information and payment details.
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - fullName
+                - phoneNumber
+                - parentPhoneNumber
+                - deliveryAddress
+                - paymentMethod
+              properties:
+                fullName:
+                  type: string
+                  description: Full name of the customer
+                  example: "John Doe"
+                phoneNumber:
+                  type: string
+                  description: Customer phone number
+                  example: "01012345678"
+                parentPhoneNumber:
+                  type: string
+                  description: Parent/guardian phone number
+                  example: "01198765432"
+                deliveryAddress:
+                  type: string
+                  description: Delivery address
+                  example: "123 Main St, Cairo"
+                paymentMethod:
+                  type: string
+                  description: Payment method used
+                  example: "BANK_TRANSFER"
+                receipts:
+                  type: string
+                  format: binary
+                  description: Payment receipt image (optional)
+      responses:
+        "201":
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/paymentTransactions/summary:
+    get:
+      summary: Get checkout summary (Authenticated)
+      description: |
+        Retrieves a summary of items in cart for checkout preview.
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Checkout summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                      totalCents:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/paymentTransactions/list:
+    get:
+      summary: List all orders (Admin only)
+      description: |
+        Retrieves a paginated list of all orders with advanced filtering options.
+        Only accessible by administrators.
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: orderId
+          schema:
+            type: string
+          description: Filter by order ID
+        - in: query
+          name: userId
+          schema:
+            type: string
+          description: Filter by user ID
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+          description: Filter by order status
+        - in: query
+          name: phoneNumber
+          schema:
+            type: string
+          description: Search by phone number (contains)
+        - in: query
+          name: fullName
+          schema:
+            type: string
+          description: Search by full name (contains)
+        - in: query
+          name: paymentMethod
+          schema:
+            type: string
+          description: Filter by payment method
+        - in: query
+          name: minTotal
+          schema:
+            type: integer
+          description: Minimum total amount in cents
+        - in: query
+          name: maxTotal
+          schema:
+            type: integer
+          description: Maximum total amount in cents
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt >= startDate
+        - in: query
+          name: endDate
+          schema:
+            type: string
+            format: date-time
+          description: Filter by createdAt <= endDate
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+          description: Items per page
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Page number
+        - in: query
+          name: sort_by
+          schema:
+            type: string
+            default: createdAt
+          description: Field to sort by
+        - in: query
+          name: sort_order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort order
+      responses:
+        "200":
+          description: Orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  pagination:
+                    type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/paymentTransactions/update-status:
+    patch:
+      summary: Update order status (Admin only)
+      description: |
+        Updates the status of an order. Used by admins to approve or reject orders.
+      tags: [Payment Transactions]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - orderId
+                - status
+              properties:
+                orderId:
+                  type: string
+                  description: Order ID to update
+                  example: "order-id-123"
+                status:
+                  type: string
+                  enum: [PENDING, APPROVED, REJECTED]
+                  description: New order status
+                  example: "APPROVED"
+                note:
+                  type: string
+                  description: Admin note (optional)
+                  example: "Payment verified"
+      responses:
+        "200":
+          description: Order status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/lecture/{id}:
     patch:
@@ -2582,21 +3091,21 @@ paths:
         - Attachments
         - Video files
         - User progress tracking
-        
+
         ### Important Notes:
         - This action is irreversible
         - All student progress for this lecture will be lost
         - The lecture will be immediately removed from any chapters it belongs to
         - Associated files will be permanently deleted from storage
         - Only administrators can perform this action
-        
+
         ### Related Data That Will Be Deleted:
         - Lecture record
         - All lecture attachments
         - Video files (if any)
         - User progress records
         - Any enrollment records specific to this lecture
-        
+
       tags: [Lectures]
       security:
         - BearerAuth: []
@@ -2626,7 +3135,6 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-
   # ===== FILE UPLOAD ENDPOINTS =====
   /api/lecture/files:
     post:
@@ -2645,7 +3153,7 @@ paths:
               type: string
               format: binary
       responses:
-        '201':
+        "201":
           description: File upload started successfully
           headers:
             Location:
@@ -2656,7 +3164,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-
 
   /api/lecture/files/{fileId}:
     get:
@@ -2703,17 +3210,16 @@ paths:
                   example: "123e4567-e89b-12d3-a456-426614174000"
                 type:
                   type: string
-                  description: Optional tab type; when EXAM/QUIZ, subtabs are auto-generated
-                  enum: [NORMAL, EXAM, QUIZ]
-                  example: NORMAL
-              required: [lectureId]
+                  description: Tab type
+                  example: "LECTURE"
+              required: [lectureId, type]
       responses:
         "201":
           description: Tab created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
   /api/tab:
     get:
       summary: List tabs
@@ -2724,13 +3230,28 @@ paths:
           schema:
             type: string
           description: Filter by tab ID
+        - in: query
+          name: lectureId
+          schema:
+            type: string
+          description: Filter by lecture ID
+        - in: query
+          name: type
+          schema:
+            type: string
+          description: Filter by tab type
+        - in: query
+          name: title
+          schema:
+            type: string
+          description: Search by title
       responses:
         "200":
           description: Tabs list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
   /api/tab/{tabId}:
     delete:
       summary: Delete tab (Admin only)
@@ -2749,7 +3270,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
     patch:
       summary: Update tab (Admin only)
       tags: [Tabs]
@@ -2767,20 +3288,21 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - title
               properties:
                 title:
                   type: string
                   description: New tab title
                   example: "Tab 3"
+                readyStatus:
+                  type: boolean
+                  description: Ready status
       responses:
         "200":
           description: Tab updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
 
   # ===== SUBTABS ENDPOINTS =====
   /api/subtab/create:
@@ -2807,7 +3329,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
   /api/subtab:
     get:
       summary: List subtabs
@@ -2856,7 +3378,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
   /api/subtab/{subtabId}:
     delete:
       summary: Delete subtab (Admin only)
@@ -2875,7 +3397,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
     patch:
       summary: Update subtab (Admin only)
       tags: [Subtabs]
@@ -2909,7 +3431,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
 
   # ===== QUESTIONS ENDPOINTS =====
   /api/question/create:
@@ -2918,11 +3440,11 @@ paths:
       description: |
         Creates a question for a specific assessment WITHOUT options.
         This follows the clean architecture where each endpoint has one responsibility.
-        
+
         Next Steps after creating question:
         1. Use /api/options/add-option to add options to this question
         2. Use /api/options/set-correct to mark the correct option
-        
+
         Clean Workflow:
         1. Create assessment → get assessment_id
         2. Create question with this endpoint → get question_id  
@@ -2963,13 +3485,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
 
   /api/question:
     get:
-      summary: List questions by assessment
+      summary: List questions
       description: |
-        Retrieves all questions for a specific assessment.
+        Retrieves questions with optional filtering by assessmentId or questionId.
         Includes question details and associated options.
       tags: [Questions]
       security:
@@ -2977,12 +3499,18 @@ paths:
       parameters:
         - in: query
           name: assessmentId
-          required: true
           schema:
             type: string
             format: uuid
-          description: ID of the assessment to get questions for
+          description: Filter by assessment ID (optional)
           example: "assessment-uuid-123"
+        - in: query
+          name: questionId
+          schema:
+            type: string
+            format: uuid
+          description: Filter by question ID (optional)
+          example: "question-uuid-456"
       responses:
         "200":
           description: Questions retrieved successfully
@@ -3038,7 +3566,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/question/{questionId}:
     get:
@@ -3108,7 +3636,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
-    
+
     patch:
       summary: Update question with options and image (Admin only)
       description: |
@@ -3116,13 +3644,13 @@ paths:
         - Question text and metadata (order, scoreValue)
         - Bulk options management (add/update/delete)
         - Image replacement
-        
+
         **Options Management:**
         - Send JSON array in `options` field
         - Add new options: `{"text": "Answer", "isCorrect": true}`
         - Delete existing: `{"optionId": "uuid", "_delete": true}`
         - Mix operations in single request
-        
+
         **File Upload:**
         - Use multipart/form-data for image uploads
         - Image replaces existing question image
@@ -3216,7 +3744,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3225,7 +3753,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-   
 
     delete:
       summary: Delete question (Admin only)
@@ -3244,7 +3771,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
 
   # ===== OPTIONS ENDPOINTS =====
   /api/options/add-option:
@@ -3254,19 +3781,19 @@ paths:
         Adds a single option to an existing question.
         Options can contain text, image, or both.
         All options default to isCorrect: false.
-        
+
         This is part of the clean workflow:
         1. Create question with /api/question/create
         2. Add multiple options with this endpoint
         3. Set correct option with /api/options/set-correct
-        
+
         Features:
         - Clean separation of concerns
         - All options default to false
         - Supports text and/or images
         - Simple and focused functionality
         - Automatically updates assessment readiness status
-      tags:  [Options]
+      tags: [Options]
       security:
         - BearerAuth: []
       requestBody:
@@ -3298,7 +3825,7 @@ paths:
                   questionId: "question-uuid-123"
                   text: "Water"
               add-image-option:
-                summary: Add image-only option  
+                summary: Add image-only option
                 value:
                   questionId: "question-uuid-123"
                   image: "[binary file data]"
@@ -3359,12 +3886,12 @@ paths:
       description: |
         Intelligently sets a specific option as correct and automatically 
         makes all other options for the same question incorrect.
-        
+
         This is the final step in the clean workflow:
         1. Create question with /api/question/create
         2. Add options with /api/options/add-option (multiple times)
         3. Mark correct option with this endpoint
-        
+
         Features:
         - Atomic operation (transaction-safe)
         - Automatically handles the "exactly one correct answer" rule
@@ -3447,7 +3974,7 @@ paths:
       summary: Get specific option by ID
       description: |
         Retrieve a single option by its ID with related question information.
-        
+
         Alternative: Use GET /api/options?optionId={id} for the same result.
       tags: [Options]
       security:
@@ -3517,7 +4044,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
-    
+
     patch:
       summary: Update option content
       description: |
@@ -3570,7 +4097,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -3579,7 +4106,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-    
+
     delete:
       summary: Delete option
       description: |
@@ -3601,13 +4128,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: "#/components/schemas/SuccessResponse"
         "400":
           description: Cannot delete - minimum options required
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
         "401":
@@ -3620,12 +4147,12 @@ paths:
       summary: Get options (with flexible filtering)
       description: |
         Retrieve options with flexible filtering capabilities:
-        
+
         **Usage Examples:**
         - `GET /api/options` - Get all options
         - `GET /api/options?questionId={id}` - Get options for specific question
         - `GET /api/options?optionId={id}` - Get specific option (alternative to /{id})
-        
+
         **Note:** This unified endpoint handles both single option and multi-option queries.
       tags: [Options]
       security:
@@ -3729,186 +4256,6 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  # ===== PAYMENT & ORDERS ENDPOINTS =====
-  /api/paymentTransactions/summary:
-    get:
-      summary: Get checkout summary
-      description: Retrieves a summary of the user's cart for checkout
-      tags: [Payment Transactions]
-      security:
-        - BearerAuth: []
-      responses:
-        "200":
-          description: Checkout summary retrieved successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/CheckoutSummary'
-  
-  /api/paymentTransactions/list:
-    get:
-      summary: List all orders (Admin only)
-      description: Retrieves a paginated list of all orders in the system
-      tags: [Payment Transactions]
-      security:
-        - BearerAuth: []
-      parameters:
-        - in: query
-          name: page
-          schema:
-            type: integer
-            default: 1
-          description: Page number for pagination
-        - in: query
-          name: limit
-          schema:
-            type: integer
-            default: 10
-            maximum: 100
-          description: Number of items per page (max 100)
-        - in: query
-          name: status
-          schema:
-            type: string
-            enum: [pending, paid, cancelled, refunded]
-          description: Filter orders by status
-      responses:
-        "200":
-          description: Orders list retrieved successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Order'
-                  pagination:
-                    $ref: '#/components/schemas/Pagination'
-  
-  /api/paymentTransactions/checkout:
-    post:
-      security:
-        - BearerAuth: []
-      summary: Complete checkout and create order (Admin only)
-      tags: [Payment Transactions]
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                  description: Full name of the customer
-                phoneNumber:
-                  type: string
-                  description: Customer phone number
-                parentPhoneNumber:
-                  type: string
-                  description: Parent phone number (optional)
-                learningCenter:
-                  type: string
-                  example: "Downtown Center"
-                  description: Learning center (optional)
-                deliveryAddress:
-                  type: string
-                  example: "123 Main St, Cairo, Egypt"
-                  description: Delivery address
-                paymentMethod:
-                  type: string
-                  example: "CASH"
-                  description: Payment method
-                receipts:
-                  type: string
-                  format: binary
-                  description: Payment receipt image (optional)
-              required:
-                - phoneNumber
-                - paymentMethod
-      responses:
-        "200":
-          description: Checkout completed successfully
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SuccessResponse"
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Order"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /api/paymentTransactions/update-status:
-    patch:
-      security:
-        - BearerAuth: []
-      summary: Update order status (Admin only)
-      tags: [Payment Transactions]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                orderId:
-                  type: string
-                  example: "order-id-123"
-                status:
-                  type: string
-                  enum: [PENDING, APPROVED, REJECTED, CANCELLED]
-                  example: APPROVED
-                note:
-                  type: string
-                  example: "Payment verified"
-                  description: Optional note by approver
-              required:
-                - orderId
-                - status
-      responses:
-        "200":
-          description: Order status updated successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: "Order status updated successfully."
-                  data:
-                    $ref: "#/components/schemas/Order"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "413":
-          $ref: "#/components/responses/FileTooLarge"
-     
-
 components:
   securitySchemes:
     BearerAuth:
@@ -4005,9 +4352,9 @@ components:
         chapters:
           type: array
           items:
-            $ref: '#/components/schemas/Chapter'
+            $ref: "#/components/schemas/Chapter"
           description: List of chapters in this course
-        
+
     # ===== EDUCATIONAL YEAR SCHEMA =====
     EducationalYear:
       type: object
@@ -4048,7 +4395,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/CartItem'
+            $ref: "#/components/schemas/CartItem"
         totalItems:
           type: integer
           description: Total number of items in the cart
@@ -4064,7 +4411,7 @@ components:
           type: string
           format: date-time
           description: When the cart was last updated
-    
+
     CartItem:
       type: object
       properties:
@@ -4089,7 +4436,7 @@ components:
           type: number
           format: float
           description: Total price for this line item (price * quantity)
-    
+
     # ===== ASSESSMENT SCHEMAS =====
     Assessment:
       type: object
@@ -4112,7 +4459,7 @@ components:
         questions:
           type: array
           items:
-            $ref: '#/components/schemas/AssessmentQuestion'
+            $ref: "#/components/schemas/AssessmentQuestion"
         passingScore:
           type: number
           description: Minimum score required to pass the assessment
@@ -4129,9 +4476,9 @@ components:
           type: string
           format: date-time
         readiness:
-          $ref: '#/components/schemas/AssessmentReadiness'
+          $ref: "#/components/schemas/AssessmentReadiness"
           description: Assessment readiness information (admin only)
-    
+
     AssessmentQuestion:
       type: object
       properties:
@@ -4152,7 +4499,7 @@ components:
         points:
           type: number
           description: Points awarded for a correct answer
-    
+
     QuestionAnswer:
       type: object
       properties:
@@ -4269,7 +4616,7 @@ components:
 
     CompletedAssessmentSession:
       allOf:
-        - $ref: '#/components/schemas/AssessmentSession'
+        - $ref: "#/components/schemas/AssessmentSession"
         - type: object
           properties:
             submittedAt:
@@ -4352,29 +4699,29 @@ components:
         options:
           type: array
           items:
-            $ref: '#/components/schemas/QuestionOption'
+            $ref: "#/components/schemas/QuestionOption"
           description: Available answer options (correct answers hidden during assessment)
 
     QuestionWithUserAnswer:
       allOf:
-        - $ref: '#/components/schemas/QuestionWithOptions'
+        - $ref: "#/components/schemas/QuestionWithOptions"
         - type: object
           properties:
             userAnswer:
-              $ref: '#/components/schemas/UserAnswer'
+              $ref: "#/components/schemas/UserAnswer"
               description: User's current answer (if any)
 
     QuestionWithCorrectAnswers:
       allOf:
-        - $ref: '#/components/schemas/QuestionWithOptions'
+        - $ref: "#/components/schemas/QuestionWithOptions"
         - type: object
           properties:
             userAnswer:
-              $ref: '#/components/schemas/UserAnswer'
+              $ref: "#/components/schemas/UserAnswer"
             options:
               type: array
               items:
-                $ref: '#/components/schemas/QuestionOptionWithCorrect'
+                $ref: "#/components/schemas/QuestionOptionWithCorrect"
               description: Options with correct answers revealed
 
     QuestionOption:
@@ -4395,7 +4742,7 @@ components:
 
     QuestionOptionWithCorrect:
       allOf:
-        - $ref: '#/components/schemas/QuestionOption'
+        - $ref: "#/components/schemas/QuestionOption"
         - type: object
           properties:
             isCorrect:
@@ -4541,7 +4888,7 @@ components:
           type: string
           example: "A"
           description: Letter grade based on percentage
-    
+
     # ===== CHECKOUT SCHEMAS =====
     CheckoutSummary:
       type: object
@@ -4549,7 +4896,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/CartItem'
+            $ref: "#/components/schemas/CartItem"
         subtotal:
           type: number
           format: float
@@ -4571,7 +4918,7 @@ components:
           items:
             type: string
           description: Available payment methods
-    
+
     # ===== BASE SCHEMAS =====
     SuccessResponse:
       type: object
@@ -4582,7 +4929,7 @@ components:
         message:
           type: string
           description: A message describing the result of the operation
-    
+
     ErrorResponse:
       type: object
       properties:
@@ -4592,7 +4939,7 @@ components:
         error:
           type: string
           description: Error message describing what went wrong
-    
+
     Pagination:
       type: object
       properties:
@@ -4608,7 +4955,7 @@ components:
         itemsPerPage:
           type: integer
           description: Number of items per page
-    
+
     # ===== COMMON RESPONSES =====
     responses:
       BadRequest:
@@ -4616,61 +4963,61 @@ components:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "Invalid input data"
-      
+
       Unauthorized:
         description: Unauthorized - Authentication is required and has failed or has not been provided
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "Authentication required"
-      
+
       Forbidden:
         description: Forbidden - The request was valid but the server is refusing action
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "Insufficient permissions"
-      
+
       NotFound:
         description: Not Found - The requested resource could not be found
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "Resource not found"
-      
+
       FileTooLarge:
         description: Request Entity Too Large - The file size exceeds the maximum allowed limit
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "File size exceeds the maximum allowed limit of 10MB"
-      
+
       InternalServerError:
         description: Internal Server Error - Something went wrong on the server
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ErrorResponse'
+              $ref: "#/components/schemas/ErrorResponse"
               example:
                 success: false
                 error: "An unexpected error occurred"
-    
+
     # ===== LECTURE SCHEMAS =====
     Lecture:
       type: object
@@ -4702,7 +5049,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-    
+
     LectureEnrollment:
       type: object
       properties:
@@ -4717,7 +5064,7 @@ components:
           description: ID of the lecture
         status:
           type: string
-          enum: [active, completed, expired]
+          enum: [REJECTED, PENDING, ACTIVE, SUSPENDED, COMPLETED]
           description: Status of the enrollment
         progress:
           type: number
@@ -4736,7 +5083,7 @@ components:
           type: string
           format: date-time
           description: When the user completed the lecture
-    
+
     # ===== ORDER SCHEMAS =====
     Order:
       type: object
@@ -4750,7 +5097,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/OrderItem'
+            $ref: "#/components/schemas/OrderItem"
         subtotal:
           type: number
           format: float
@@ -4784,7 +5131,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-    
+
     OrderItem:
       type: object
       properties:
@@ -4806,7 +5153,6 @@ components:
           type: number
           format: float
           description: Total price for this line item (price * quantity)
-      
 
   responses:
     BadRequest:
@@ -4881,7 +5227,7 @@ components:
         details:
           type: object
           description: Additional error details (if available)
-          example: {"field": "email", "issue": "already exists"}
+          example: { "field": "email", "issue": "already exists" }
         code:
           type: string
           description: Error code for programmatic handling

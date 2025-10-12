@@ -61,7 +61,7 @@ const registerController = async (req, res) => {
         gender,
         Year_id: yearId,          // ✅ connect to Year
         gradeLevel: year.grade,   // keep for backwards compatibility
-        passwordHash: password,   // ⚠️ plain (hash later in prod!)
+        passwordHash: password,   
       },
     });
 

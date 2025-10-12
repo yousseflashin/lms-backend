@@ -9,7 +9,7 @@ const logger = require("../../../configs/logger");
 
 const listEnrollments = async (req, res) => {
   try {
-    const user_id = req.user.user_id;
+    const userId = req.user.user_id;
     const {
       enrollment_id,
       lecture_id,
@@ -22,7 +22,7 @@ const listEnrollments = async (req, res) => {
       expires_to,
       limit = 10,
       page = 1,
-      sort_by = "created_at",
+      sort_by = "createdAt",
       sort_order = "desc",
     } = req.query;
 
@@ -30,15 +30,15 @@ const listEnrollments = async (req, res) => {
     const pageSize = parseInt(limit, 10);
 
     // ---- Special case: check single enrollment ----
-    if (user_id && lecture_id) {
+    if (userId && lecture_id) {
       const enrollment = await prisma.enrollment.findUnique({
         where: {
-          user_id_lecture_id: { user_id, lecture_id },
+          userId_lectureId: { userId, lectureId: lecture_id },
         },
         include: {
           user: true,
           lecture: true,
-          order_item: true,
+          orderItem: true,
         },
       });
 
@@ -56,69 +56,69 @@ const listEnrollments = async (req, res) => {
 
     // ---- FILTERS ----
     const filters = {};
-    if (enrollment_id) filters.enrollment_id = Number(enrollment_id);
-    if (user_id) filters.userId = user_id;
-    if (lecture_id) filters.lecture_id = Number(lecture_id);
+    if (enrollment_id) filters.enrollment_id = enrollment_id;
+    if (userId) filters.userId = userId;
+    if (lecture_id) filters.lectureId = lecture_id;
     if (status) filters.status = status;
 
-    // created_at filter
+    // createdAt filter
     if (created_from || created_to) {
-      filters.created_at = {};
+      filters.createdAt = {};
       if (created_from) {
         const fromDate = new Date(created_from);
         if (isNaN(fromDate)) {
           return ApiError(res, "Invalid created_from date", HTTP_400_BAD_REQUEST);
         }
-        filters.created_at.gte = fromDate;
+        filters.createdAt.gte = fromDate;
       }
       if (created_to) {
         const toDate = new Date(created_to);
         if (isNaN(toDate)) {
           return ApiError(res, "Invalid created_to date", HTTP_400_BAD_REQUEST);
         }
-        filters.created_at.lte = toDate;
+        filters.createdAt.lte = toDate;
       }
     }
 
-    // granted_at filter
+    // grantedAt filter
     if (granted_from || granted_to) {
-      filters.granted_at = {};
+      filters.grantedAt = {};
       if (granted_from) {
         const fromDate = new Date(granted_from);
         if (isNaN(fromDate)) {
           return ApiError(res, "Invalid granted_from date", HTTP_400_BAD_REQUEST);
         }
-        filters.granted_at.gte = fromDate;
+        filters.grantedAt.gte = fromDate;
       }
       if (granted_to) {
         const toDate = new Date(granted_to);
         if (isNaN(toDate)) {
           return ApiError(res, "Invalid granted_to date", HTTP_400_BAD_REQUEST);
         }
-        filters.granted_at.lte = toDate;
+        filters.grantedAt.lte = toDate;
       }
     }
 
-    // expires_at filter
+    // expiresAt filter
     if (expires_from || expires_to) {
-      filters.expires_at = {};
+      filters.expiresAt = {};
       if (expires_from) {
         const fromDate = new Date(expires_from);
         if (isNaN(fromDate)) {
           return ApiError(res, "Invalid expires_from date", HTTP_400_BAD_REQUEST);
         }
-        filters.expires_at.gte = fromDate;
+        filters.expiresAt.gte = fromDate;
       }
       if (expires_to) {
         const toDate = new Date(expires_to);
         if (isNaN(toDate)) {
           return ApiError(res, "Invalid expires_to date", HTTP_400_BAD_REQUEST);
         }
-        filters.expires_at.lte = toDate;
+        filters.expiresAt.lte = toDate;
       }
     }
 
-    // ---- FETCH (with DB-side pagination + sorting) ----
+    // ---- FETCH (pagination + sorting) ----
     const [totalItems, enrollments] = await Promise.all([
       prisma.enrollment.count({ where: filters }),
       prisma.enrollment.findMany({
@@ -126,6 +126,7 @@ const listEnrollments = async (req, res) => {
         include: {
           user: true,
           lecture: true,
+          orderItem: true,
         },
         orderBy: {
           [sort_by]: sort_order.toLowerCase(),
@@ -136,7 +137,12 @@ const listEnrollments = async (req, res) => {
     ]);
 
     if (!enrollments.length) {
-      return ApiSuccess(res, { data: [], pagination: { totalItems: 0 } }, "No enrollments found.", HTTP_200_SUCCESS);
+      return ApiSuccess(
+        res,
+        { data: [], pagination: { totalItems: 0 } },
+        "No enrollments found.",
+        HTTP_200_SUCCESS
+      );
     }
 
     const totalPages = Math.ceil(totalItems / pageSize);

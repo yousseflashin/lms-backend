@@ -37,7 +37,7 @@ const createSubtab = async (req, res) => {
       where: { Tab_id: tabId },
     });
 
-    const subtabTitle = `${parentTab.title}.${subtabCount + 1}`;
+    const subtabTitle = `Sub ${parentTab.title}.${subtabCount + 1}`;
 
     const subtab = await prisma.subtab.create({
       data: {

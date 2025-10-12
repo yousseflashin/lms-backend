@@ -25,6 +25,7 @@ const getme = async (req, res) => {
       res,
       {
         user_id: user.user_id,
+        username: user.username,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,

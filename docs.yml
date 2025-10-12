@@ -434,6 +434,123 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/users/soft-delete:
+    delete:
+      security:
+        - BearerAuth: []
+      summary: Soft delete user (Admin only)
+      description: |
+        Deactivates a user by setting isActive to false. The user can be identified by multiple filters.
+        At least one filter must be provided: user_id, email, studentPhone, or username.
+
+        **Features:**
+        - Multiple filter options for finding the user
+        - Prevents admin from deleting themselves
+        - Checks if user is already deactivated
+        - Logs the action for audit purposes
+
+        **Use Cases:**
+        - Deactivate student accounts
+        - Remove access without deleting data
+        - Temporary account suspension
+      tags: [Users]
+      parameters:
+        - in: query
+          name: user_id
+          schema:
+            type: string
+            format: uuid
+          description: User ID (UUID)
+        - in: query
+          name: email
+          schema:
+            type: string
+            format: email
+          description: User email address
+        - in: query
+          name: studentPhone
+          schema:
+            type: string
+          description: Student phone number
+        - in: query
+          name: username
+          schema:
+            type: string
+          description: Username
+      responses:
+        "200":
+          description: User soft deleted successfully or already deactivated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            type: object
+                            properties:
+                              user_id:
+                                type: string
+                                format: uuid
+                              email:
+                                type: string
+                              firstName:
+                                type: string
+                              lastName:
+                                type: string
+                              username:
+                                type: string
+                              studentPhone:
+                                type: string
+                              parentPhone:
+                                type: string
+                              role:
+                                type: string
+                                enum: [ADMIN, MENTOR, STUDENT]
+                              isActive:
+                                type: boolean
+                                example: false
+                              updatedAt:
+                                type: string
+                                format: date-time
+                          message:
+                            type: string
+                            example: "User John Doe has been deactivated"
+        "400":
+          description: Bad request - missing filters or trying to delete own account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                missing-filters:
+                  summary: No filters provided
+                  value:
+                    success: false
+                    error: "At least one filter is required: user_id, email, studentPhone, or username"
+                self-delete:
+                  summary: Admin trying to delete themselves
+                  value:
+                    success: false
+                    error: "You cannot deactivate your own account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: User not found with provided filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error: "User not found with the provided filters"
+
   # ===== EDUCATIONAL YEARS ENDPOINTS =====
   /api/year/create-ed-year:
     post:

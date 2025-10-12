@@ -38,8 +38,26 @@ const generateUsableOrderId = async (userGrade) => {
   return `${year}-${userGrade}-${counterStr}`;
 };
 
-const generateReciteIdForOrder = (firstName, grade) => {
-  return `recite-${firstName}-${grade}-${new Date().getFullYear()}`;
+// ✅ Updated: Recite ID format now includes grade, chapter, lecture, and date
+// ✅ Updated: Recite ID format now includes grade, chapter, lecture, and date with dashes
+const generateReciteIdForOrder = (firstName, grade, chapterName, lectureName) => {
+  const today = new Date();
+  const day = String(today.getDate()).padStart(2, "0");
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const year = today.getFullYear();
+
+  // Sanitize names to avoid spaces or special characters
+  const safe = (str) =>
+    String(str || "")
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9\-]/g, "");
+
+  const reciteId = `recite-${safe(firstName)}-${safe(grade)}-${safe(
+    chapterName
+  )}-${safe(lectureName)}-${day}-${month}-${year}`;
+
+  return reciteId;
 };
 
 // --------- Controller ---------
@@ -87,7 +105,19 @@ const checkoutController = async (req, res) => {
 
     // Generate IDs
     const usableOrderId = await generateUsableOrderId(user.gradeLevel);
-    const orderReciteId = generateReciteIdForOrder(user.firstName, user.gradeLevel);
+
+    // You can use the first lecture/chapter from the cart to generate the recite ID
+    // or modify this logic as needed.
+    const firstLecture = cart.items.find((i) => i.productType === "LECTURE");
+    const chapterName = firstLecture?.chapterName || "general";
+    const lectureName = firstLecture?.title || "order";
+
+    const orderReciteId = generateReciteIdForOrder(
+      user.firstName,
+      user.gradeLevel,
+      chapterName,
+      lectureName
+    );
 
     // --------- Create order ---------
     const order = await prisma.order.create({
@@ -101,7 +131,7 @@ const checkoutController = async (req, res) => {
         paymentMethod,
         paymentReceipt: paymentReceiptPath,
         usableOrderId,
-        reciteId: orderReciteId, // ✅ required field now handled
+        reciteId: orderReciteId,
         status: "PENDING",
         orderItems: {
           create: cart.items.map((item) => ({

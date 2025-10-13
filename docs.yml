@@ -551,6 +551,182 @@ paths:
                 success: false
                 error: "User not found with the provided filters"
 
+  /api/users/admin-change-password:
+    patch:
+      security:
+        - BearerAuth: []
+      summary: Change user password (Admin only)
+      description: |
+        Allows administrators to change any user's password. The target user can be identified by user_id, email, or username.
+        At least one identifier must be provided.
+
+        **Features:**
+        - Multiple ways to identify the target user
+        - Password strength validation (minimum 6 characters)
+        - Prevents admins from changing their own password via this endpoint
+        - Checks if target user is active
+        - Automatically hashes the password securely
+        - Logs the action for audit purposes
+
+        **Use Cases:**
+        - Reset forgotten passwords
+        - Help users regain access to their accounts
+        - Emergency password changes
+        - Security-related password updates
+
+        **Security Notes:**
+        - Admin cannot change their own password using this endpoint (use /api/users/update-me instead)
+        - Only works on active users
+        - All password changes are logged
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newPassword
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                  description: User ID (UUID) - at least one identifier required
+                email:
+                  type: string
+                  format: email
+                  description: User email address - at least one identifier required
+                username:
+                  type: string
+                  description: Username - at least one identifier required
+                newPassword:
+                  type: string
+                  minLength: 6
+                  description: New password (minimum 6 characters)
+            examples:
+              by-user-id:
+                summary: Change password by user ID
+                value:
+                  user_id: "123e4567-e89b-12d3-a456-426614174000"
+                  newPassword: "newSecurePassword123"
+              by-email:
+                summary: Change password by email
+                value:
+                  email: "student@example.com"
+                  newPassword: "newSecurePassword123"
+              by-username:
+                summary: Change password by username
+                value:
+                  username: "john_doe"
+                  newPassword: "newSecurePassword123"
+              multiple-identifiers:
+                summary: Change password with multiple identifiers
+                value:
+                  email: "student@example.com"
+                  username: "john_doe"
+                  newPassword: "newSecurePassword123"
+      responses:
+        "200":
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            type: object
+                            properties:
+                              user_id:
+                                type: string
+                                format: uuid
+                              email:
+                                type: string
+                              username:
+                                type: string
+                              fullName:
+                                type: string
+                              role:
+                                type: string
+                                enum: [ADMIN, MENTOR, STUDENT]
+                              updatedAt:
+                                type: string
+                                format: date-time
+                          message:
+                            type: string
+                            example: "User password has been updated successfully"
+              example:
+                success: true
+                message: "Password changed successfully"
+                data:
+                  user:
+                    user_id: "123e4567-e89b-12d3-a456-426614174000"
+                    email: "student@example.com"
+                    username: "john_doe"
+                    fullName: "John Doe"
+                    role: "STUDENT"
+                    updatedAt: "2025-10-13T10:30:00.000Z"
+                  message: "User password has been updated successfully"
+        "400":
+          description: Bad request - missing identifiers, password validation failed, or target user is inactive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                no-identifier:
+                  summary: No identifier provided
+                  value:
+                    success: false
+                    error: "At least one identifier (user_id, email, or username) must be provided"
+                missing-password:
+                  summary: Password not provided
+                  value:
+                    success: false
+                    error: "New password is required"
+                weak-password:
+                  summary: Password too short
+                  value:
+                    success: false
+                    error: "Password must be at least 6 characters long"
+                inactive-user:
+                  summary: Target user is inactive
+                  value:
+                    success: false
+                    error: "Cannot change password for an inactive user"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Forbidden - trying to change own password or not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                self-change:
+                  summary: Admin trying to change own password
+                  value:
+                    success: false
+                    error: "Cannot change your own password using this endpoint. Use /api/users/update-me instead"
+                not-admin:
+                  summary: Non-admin user
+                  value:
+                    success: false
+                    error: "Access denied. Admin role required."
+        "404":
+          description: User not found with provided identifier(s)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error: "User not found with the provided identifier(s)"
+
   # ===== EDUCATIONAL YEARS ENDPOINTS =====
   /api/year/create-ed-year:
     post:

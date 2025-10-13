@@ -10,11 +10,13 @@ const listUsers = require("./controllers/listUsers.controller");
 const changeUserRoleController = require("./controllers/changeUserRole.controller");
 const updateMeController = require("./controllers/updateme.controller");
 const softDeleteUser = require("./controllers/softDeleteUser.controller");
+const adminChangePassword = require("./controllers/adminChangePassword.controller");
 
 userRouter.get("/me", isAuthenticated, getMe);
 userRouter.get("/list", isAdmin, listUsers);
 userRouter.patch("/update-me", isAuthenticated, uploadHandling(upload.single("image")), updateMeController);
 userRouter.patch("/update-user-role", isAdmin, changeUserRoleController);
+userRouter.patch("/admin-change-password", isAdmin, adminChangePassword);
 userRouter.delete("/soft-delete", isAdmin, softDeleteUser);
 
 

@@ -450,7 +450,7 @@ model Enrollment {
   createdAt     DateTime         @default(now())
 
   user      User       @relation(fields: [userId], references: [user_id])
-  lecture   Lecture    @relation(fields: [lectureId], references: [lecture_id])
+  lecture   Lecture    @relation(fields: [lectureId], references: [lecture_id], onDelete: Cascade)
   orderItem OrderItem? @relation(fields: [orderItemId], references: [order_item_id])
 
   @@unique([userId, lectureId])

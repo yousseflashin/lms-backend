@@ -12,7 +12,7 @@ const { getImageFolder } = require("../../../utils/storageCreation");
 
 // --------- Helper functions ---------
 const getCurrentYear = () => {
-  const startYear = 1743;
+  const startYear = 1744;
   const today = new Date();
   const sep11 = new Date(today.getFullYear(), 8, 11); // Sept 11
   let year = startYear + (today.getFullYear() - 2025);

@@ -5,7 +5,7 @@ async function markSubtabReady(subtab_id, masterUrl, durationSec) {
   try {
     await prisma.subtab.update({
       where: { subtab_id },
-      data: { videoProcessingStatus: 'ready'},
+      data: { videoProcessingStatus: 'READY'},
     });
     logger.info(`[DB] Subtab ${subtab_id} marked ready.`);
   } catch (e) {
@@ -17,9 +17,9 @@ async function markSubtabDone(subtab_id) {
   try {
     await prisma.subtab.update({
       where: { subtab_id   },
-      data: { videoProcessingStatus: 'done' },
+      data: { videoProcessingStatus: 'COMPLETED' },
     });
-    logger.info(`[DB] Subtab ${subtab_id} marked done.`);
+    logger.info(`[DB] Subtab ${subtab_id} marked COMPLETED.`);
   } catch (e) {
     logger.error(`[DB] Failed to finalize Subtab ${subtab_id}: ${e.message}`);
   }

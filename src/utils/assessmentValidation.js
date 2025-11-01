@@ -2,14 +2,6 @@
 const prisma = require("../configs/prismaClient");
 const logger = require("../configs/logger");
 
-/**
- * Validates if an assessment is ready for students
- * - Must have at least one question
- * - Each question must have at least one correct option
- * - Each question must have at least one option
- * @param {string} assessmentId - Assessment ID to validate
- * @returns {Object} - { isReady: boolean, issues: string[] }
- */
 const validateAssessmentReadiness = async (assessmentId) => {
   try {
     const assessment = await prisma.assessment.findUnique({

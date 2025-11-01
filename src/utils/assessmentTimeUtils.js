@@ -1,11 +1,6 @@
 // utils/assessmentTimeUtils.js
 const logger = require("../configs/logger");
 
-/**
- * Check if an assessment is currently available based on time settings
- * @param {Object} assessment - Assessment object with time settings
- * @returns {Object} - { available: boolean, reason?: string, timeLeft?: number }
- */
 const checkAssessmentAvailability = (assessment) => {
   const now = new Date();
   const { timeType, startTime, endTime, durationMinutes } = assessment;

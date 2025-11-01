@@ -15,7 +15,8 @@ const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
 const isAuthenticated = require("../middlewares/isAuthenticated");
-const ADMIN_SERVER_PORT = process.env.ADMIN_SERVER_PORT || 3006;
+const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || '127.0.0.1';
 
 // ---- middlewares ----
 app.use((req, res, next) => {
@@ -82,8 +83,8 @@ app.all("*", (req, res) => {
 });
 
 // ---- startup ----
-app.listen(ADMIN_SERVER_PORT, "127.0.0.1", async () => {
-  logger.info(`Server running on port ${ADMIN_SERVER_PORT}`);
+app.listen(PORT, HOST, async () => {
+  logger.info(`Server running on http://${HOST}:${PORT}`);
 
   try {
     // ✅ Ensure topics exist before using Kafka

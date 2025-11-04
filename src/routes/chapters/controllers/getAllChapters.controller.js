@@ -13,6 +13,7 @@ const getAllChapters = async (req, res) => {
     const {
       id,
       yearId,   // ✅ main relation filter
+      courseId, // ✅ additional relation filter
       title,
       created_from,
       created_to,
@@ -25,10 +26,14 @@ const getAllChapters = async (req, res) => {
     const pageNumber = parseInt(page, 10);
     const pageSize = parseInt(limit, 10);
 
-    // ---- FILTERS ----
+        // ---- FILTERS ----
     const filters = {};
     if (id) filters.chapter_id = id; // ✅ match schema field
-    if (yearId) filters.yearId = yearId; // ✅ correct relation
+    if (yearId || courseId) {
+      filters.year = {};
+      if (yearId) filters.year.year_id = yearId;
+      if (courseId) filters.year.course = { course_id: courseId };
+    }
     if (title) filters.title = { contains: title, mode: "insensitive" };
 
     if (created_from || created_to) {

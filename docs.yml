@@ -1240,18 +1240,18 @@ paths:
         - in: query
           name: id
           schema:
-            type: integer
-          description: Filter by chapter ID (numeric)
+            type: string
+          description: Filter by chapter ID (string, UUID)
         - in: query
           name: courseId
           schema:
-            type: integer
-          description: Filter by course ID (numeric)
+            type: string
+          description: Filter by course ID (string, UUID) - filters chapters belonging to years in a specific course
         - in: query
           name: yearId
           schema:
-            type: integer
-          description: Filter by year ID (filters chapters belonging to courses in a specific year)
+            type: string
+          description: Filter by year ID (string, UUID) - filters chapters belonging to a specific year
         - in: query
           name: title
           schema:

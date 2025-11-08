@@ -14,7 +14,6 @@ const { startWorker } = require("../workers/videoProcessorWorker");
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
-const isAuthenticated = require("../middlewares/isAuthenticated");
 const PORT = process.env.PORT || 3001;
 const HOST = process.env.HOST || '127.0.0.1';
 

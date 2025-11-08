@@ -38,15 +38,15 @@ const registerController = async (req, res) => {
 
     // 2. Generate base username
     const yearOfJoining = new Date().getFullYear();
-    let baseUsername = `${firstName}${lastName}${year.grade || "G"}${yearOfJoining}`
+    let baseUsername = `${firstName}_${lastName}_${year.grade || "G"}`
       .toLowerCase()
       .replace(/\s+/g, "");
 
     let counter = 1;
-    let finalUsername = `${baseUsername}${String(counter).padStart(2, "0")}`;
+    let finalUsername = `${baseUsername}_${String(counter).padStart(2, "0")}`;
     while (await prisma.user.findUnique({ where: { username: finalUsername } })) {
       counter++;
-      finalUsername = `${baseUsername}${String(counter).padStart(2, "0")}`;
+      finalUsername = `${baseUsername}_${String(counter).padStart(2, "0")}`;
     }
 
     // 3. Create user

@@ -23,7 +23,7 @@ const updateLecture = async (req, res) => {
 
     const lecture = await prisma.lecture.findUnique({
       where: { lecture_id },
-      include: { tabs: true },
+      include: { Tab: true },
     });
 
     if (!lecture) {

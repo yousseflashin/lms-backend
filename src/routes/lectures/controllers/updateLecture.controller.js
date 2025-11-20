@@ -46,8 +46,8 @@ const updateLecture = async (req, res) => {
     let updateData = {
       ...(isNonEmpty(title) && { title }),
       ...(isNonEmpty(description) && { description }),
-      ...(isNonEmpty(durationSec) && { durationSec }),
-      ...(isNonEmpty(priceCents) && { priceCents }),
+      ...(isNonEmpty(durationSec) && { durationSec: parseInt(durationSec, 10) }),
+      ...(isNonEmpty(priceCents) && { priceCents: parseInt(priceCents, 10) }),
       ...(isNonEmpty(publishStatus) && { publishStatus }),
     };
 

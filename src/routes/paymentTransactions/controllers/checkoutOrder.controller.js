@@ -39,12 +39,27 @@ const generateUsableOrderId = async (userGrade) => {
 };
 
 // ✅ Updated: Recite ID format now includes grade, chapter, lecture, and date
-// ✅ Updated: Recite ID format now includes grade, chapter, lecture, and date with dashes
-const generateReciteIdForOrder = (firstName, grade, chapterName, lectureName) => {
+// ✅ Updated: Recite ID format now includes grade, chapter, lecture, and date with counter for uniqueness
+const generateReciteIdForOrder = async (firstName, grade, chapterName, lectureName) => {
   const today = new Date();
   const day = String(today.getDate()).padStart(2, "0");
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const year = today.getFullYear();
+
+  // Find the last order to get the counter
+  const lastOrder = await prisma.order.findFirst({
+    where: { reciteId: { not: null } },
+    orderBy: { createdAt: "desc" },
+  });
+
+  let counter = 1;
+  if (lastOrder && lastOrder.reciteId) {
+    // Extract counter from the end of reciteId (assuming format ends with -counter)
+    const match = lastOrder.reciteId.match(/-(\d+)$/);
+    if (match) counter = parseInt(match[1]) + 1;
+  }
+
+  const counterStr = counter.toString().padStart(5, "0");
 
   // Sanitize names to avoid spaces or special characters
   const safe = (str) =>
@@ -55,7 +70,7 @@ const generateReciteIdForOrder = (firstName, grade, chapterName, lectureName) =>
 
   const reciteId = `recite-${safe(firstName)}-${safe(grade)}-${safe(
     chapterName
-  )}-${safe(lectureName)}-${day}-${month}-${year}`;
+  )}-${safe(lectureName)}-${day}-${month}-${year}-${counterStr}`;
 
   return reciteId;
 };
@@ -112,7 +127,7 @@ const checkoutController = async (req, res) => {
     const chapterName = firstLecture?.chapterName || "general";
     const lectureName = firstLecture?.title || "order";
 
-    const orderReciteId = generateReciteIdForOrder(
+    const orderReciteId = await generateReciteIdForOrder(
       user.firstName,
       user.gradeLevel,
       chapterName,

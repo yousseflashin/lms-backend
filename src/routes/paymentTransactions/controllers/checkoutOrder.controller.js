@@ -49,11 +49,8 @@ const generateReciteIdForOrder = async (firstName, grade, chapterName, lectureNa
   // Find the last order to get the counter
   const lastOrder = await prisma.order.findFirst({
     where: {
-      NOT: {
-        OR: [
-          { reciteId: null },
-          { reciteId: "" }
-        ]
+      reciteId: {
+        startsWith: "recite-"
       }
     },
     orderBy: { createdAt: "desc" },

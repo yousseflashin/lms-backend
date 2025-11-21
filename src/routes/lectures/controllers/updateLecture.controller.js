@@ -32,7 +32,7 @@ const updateLecture = async (req, res) => {
 
     // ✅ If trying to publish, check all tabs are ready
     if (publishStatus === "PUBLISHED") {
-      const allTabsReady = lecture.tabs.length > 0 && lecture.tabs.every((tab) => tab.readyStatus);
+      const allTabsReady = lecture.Tab && lecture.Tab.length > 0 && lecture.Tab.every((tab) => tab.readyStatus);
       if (!allTabsReady) {
         return ApiError(
           res,

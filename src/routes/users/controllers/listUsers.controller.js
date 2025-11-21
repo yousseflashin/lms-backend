@@ -19,12 +19,19 @@ const listUsersController = async (req, res) => {
       phone,
       createdFrom,
       createdTo,
+      courseId, // ✅ New filter: filter by course
     } = req.query;
 
     const where = {};
 
     if (role) where.role = role;
-    if (typeof isActive !== "undefined") where.isActive = isActive === "true";
+    // Only filter by isActive if explicitly provided, otherwise default to active users only
+    if (typeof isActive !== "undefined") {
+      where.isActive = isActive === "true";
+    } else {
+      // Default: only show active users (exclude deactivated users)
+      where.isActive = true;
+    }
     if (email) where.email = { contains: email, mode: "insensitive" };
     if (firstName) where.firstName = { contains: firstName, mode: "insensitive" };
     if (lastName) where.lastName = { contains: lastName, mode: "insensitive" };
@@ -40,6 +47,13 @@ const listUsersController = async (req, res) => {
       if (createdTo) where.createdAt.lte = new Date(createdTo);
     }
 
+    // ✅ Filter by course: Check if user's Year belongs to the course
+    if (courseId) {
+      where.Year = {
+        courseId: courseId,
+      };
+    }
+
     const users = await prisma.user.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -47,6 +61,11 @@ const listUsersController = async (req, res) => {
         courses: true,
         messagesSent: true,
         messagesRecv: true,
+        Year: {
+          include: {
+            course: true,
+          },
+        },
         cart: {
           include: {
             items: true,
@@ -56,7 +75,23 @@ const listUsersController = async (req, res) => {
           include: {
             orderItems: {
               include: {
-                enrollments: true,
+                enrollments: {
+                  include: {
+                    lecture: {
+                      include: {
+                        chapter: {
+                          include: {
+                            year: {
+                              include: {
+                                course: true,
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
             transaction: true,
@@ -64,7 +99,19 @@ const listUsersController = async (req, res) => {
         },
         enrollments: {
           include: {
-            lecture: true,
+            lecture: {
+              include: {
+                chapter: {
+                  include: {
+                    year: {
+                      include: {
+                        course: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         notifications: true,

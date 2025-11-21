@@ -103,6 +103,7 @@ const updateSubtab = async (req, res) => {
             lectureId: lecture.lecture_id,
             tabTitle,
             subTabTitle,
+            subtabId, // ✅ Add subtabId for the consumer to update the correct subtab
             quality: "raw",
             date: new Date(),
             filename: newName,

@@ -11,6 +11,7 @@ const { HTTP_404_NOT_FOUND } = require("../utils/statusCodes");
 const prisma = require("./prismaClient");
 const { connectProducer, createTopics } = require("./kafka");  // ✅ include createTopics
 const { startWorker } = require("../workers/videoProcessorWorker");
+const { startConsumer } = require("../workers/videoResultConsumer"); // ✅ Add video result consumer
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
@@ -100,6 +101,11 @@ app.listen(PORT, HOST, async () => {
     // ✅ Start video worker
     startWorker().catch(err => {
       logger.error("Video worker failed to start", err);
+    });
+
+    // ✅ Start video result consumer
+    startConsumer().catch(err => {
+      logger.error("Video result consumer failed to start", err);
     });
 
   } catch (err) {

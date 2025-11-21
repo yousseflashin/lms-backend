@@ -31,6 +31,7 @@ async function startWorker() {
           lectureId: payload.lectureId,
           tabTitle: payload.tabTitle,
           subTabTitle: payload.subTabTitle,
+          subtabId: payload.subtabId, // ✅ Pass through subtabId
         };
 
         // ✅ Transcoding to HLS
@@ -48,6 +49,7 @@ async function startWorker() {
           lectureId: payload.lectureId,
           tabTitle: payload.tabTitle,
           subTabTitle: payload.subTabTitle,
+          subtabId: payload.subtabId, // ✅ Include subtabId for consumer
         });
 
         logger.info(`Published video.processed for ${masterPath}`);

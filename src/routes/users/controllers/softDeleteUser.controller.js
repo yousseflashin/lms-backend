@@ -73,7 +73,7 @@ const softDeleteUser = async (req, res) => {
     }
 
     // Prevent admin from deleting themselves
-    if (user.user_id === req.user.id) {
+    if (user.user_id === req.user.user_id) {
       return ApiError(
         res,
         "You cannot deactivate your own account",
@@ -100,7 +100,7 @@ const softDeleteUser = async (req, res) => {
     });
 
     logger.info(
-      `Admin ${req.user.id} soft deleted user ${updatedUser.user_id} (${updatedUser.email})`
+      `Admin ${req.user.user_id} soft deleted user ${updatedUser.user_id} (${updatedUser.email})`
     );
 
     return ApiSuccess(

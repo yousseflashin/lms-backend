@@ -201,7 +201,7 @@ model Tab {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   subtabs     Subtab[]
-  lecture     Lecture      @relation(fields: [lectureId], references: [lecture_id])
+  lecture     Lecture      @relation(fields: [lectureId], references: [lecture_id], onDelete: Cascade)
   assessments Assessment[]
 }
 
@@ -219,7 +219,7 @@ model Subtab {
 
   attachments Attachment[]
   assessments Assessment[]
-  Tab         Tab          @relation(fields: [Tab_id], references: [tab_id])
+  Tab         Tab          @relation(fields: [Tab_id], references: [tab_id], onDelete: Cascade)
 }
 
 // Attachment model
@@ -233,7 +233,7 @@ model Attachment {
   metadata      Json?
   createdAt     DateTime       @default(now())
 
-  subtab Subtab? @relation(fields: [subtabId], references: [subtab_id])
+  subtab Subtab? @relation(fields: [subtabId], references: [subtab_id], onDelete: Cascade)
 
   @@index([subtabId])
 }
@@ -258,8 +258,8 @@ model Assessment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tab       Tab?                    @relation(fields: [tabId], references: [tab_id])
-  subtab    Subtab?                 @relation(fields: [subtabId], references: [subtab_id])
+  tab       Tab?                    @relation(fields: [tabId], references: [tab_id], onDelete: Cascade)
+  subtab    Subtab?                 @relation(fields: [subtabId], references: [subtab_id], onDelete: Cascade)
   questions Question[]
   results   AssessmentResult[]
   sessions  UserAssessmentSession[]
@@ -274,7 +274,7 @@ model Question {
   scoreValue   Int      @default(1)
   createdAt    DateTime @default(now())
 
-  assessment Assessment @relation(fields: [assessmentId], references: [assessment_id])
+  assessment Assessment @relation(fields: [assessmentId], references: [assessment_id], onDelete: Cascade)
   options    Option[]
   answers    Answer[]
 }
@@ -286,7 +286,7 @@ model Option {
   isCorrect  Boolean  @default(false)
   imageUrl   String?
   createdAt  DateTime @default(now())
-  question   Question @relation(fields: [questionId], references: [question_id])
+  question   Question @relation(fields: [questionId], references: [question_id], onDelete: Cascade)
   answers    Answer[]
 }
 
@@ -300,8 +300,8 @@ model Answer {
   createdAt  DateTime @default(now())
 
   user     User                   @relation(fields: [userId], references: [user_id])
-  question Question               @relation(fields: [questionId], references: [question_id])
-  option   Option                 @relation(fields: [optionId], references: [option_id])
+  question Question               @relation(fields: [questionId], references: [question_id], onDelete: Cascade)
+  option   Option                 @relation(fields: [optionId], references: [option_id], onDelete: Cascade)
   session  UserAssessmentSession? @relation(fields: [sessionId], references: [session_id])
 }
 
@@ -315,7 +315,7 @@ model AssessmentResult {
   completedAt         DateTime @default(now())
 
   user       User                   @relation(fields: [userId], references: [user_id])
-  assessment Assessment             @relation(fields: [assessmentId], references: [assessment_id])
+  assessment Assessment             @relation(fields: [assessmentId], references: [assessment_id], onDelete: Cascade)
   session    UserAssessmentSession? @relation(fields: [sessionId], references: [session_id])
 
   @@unique([userId, assessmentId])
@@ -335,7 +335,7 @@ model UserAssessmentSession {
   updatedAt            DateTime      @updatedAt
 
   user       User              @relation(fields: [userId], references: [user_id])
-  assessment Assessment        @relation(fields: [assessmentId], references: [assessment_id])
+  assessment Assessment        @relation(fields: [assessmentId], references: [assessment_id], onDelete: Cascade)
   answers    Answer[] // Answers submitted in this session
   result     AssessmentResult? // Final result when completed
 
@@ -463,7 +463,7 @@ model ChatRoom {
   title       String?
   createdAt   DateTime  @default(now())
   messages    Message[]
-  lecture     Lecture?  @relation(fields: [lectureId], references: [lecture_id])
+  lecture     Lecture?  @relation(fields: [lectureId], references: [lecture_id], onDelete: Cascade)
 }
 
 model Message {
@@ -476,7 +476,7 @@ model Message {
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  chatRoom  ChatRoom @relation(fields: [chatRoomId], references: [chatroom_id])
+  chatRoom  ChatRoom @relation(fields: [chatRoomId], references: [chatroom_id], onDelete: Cascade)
   sender    User     @relation("SenderMessages", fields: [senderId], references: [user_id])
   recipient User?    @relation("RecipientMessages", fields: [recipientId], references: [user_id])
 

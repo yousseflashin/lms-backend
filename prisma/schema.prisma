@@ -183,7 +183,7 @@ model Lecture {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  chapter     Chapter      @relation(fields: [chapterId], references: [chapter_id])
+  chapter     Chapter      @relation(fields: [chapterId], references: [chapter_id], onDelete: Cascade)
   enrollments Enrollment[]
   Tab         Tab[]
   ChatRoom    ChatRoom?

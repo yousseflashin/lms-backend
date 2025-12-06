@@ -727,6 +727,228 @@ paths:
                 success: false
                 error: "User not found with the provided identifier(s)"
 
+  /api/users/admin-change-year:
+    patch:
+      security:
+        - BearerAuth: []
+      summary: Change user year assignment (Admin only)
+      description: |
+        Allows administrators to change a user's year assignment. The target user can be identified by user_id, email, or username.
+        This will change which course content the user has access to.
+
+        **Features:**
+        - Multiple ways to identify the target user
+        - Validates that the new year exists
+        - Automatically updates the user's grade level to match the new year
+        - Prevents admins from changing their own year assignment
+        - Logs the action for audit purposes
+
+        **Use Cases:**
+        - Student grade advancement/promotion
+        - Student reassignment to different academic tracks
+        - Correcting enrollment errors
+        - Administrative user management
+
+        **Important Notes:**
+        - Changing a user's year will change their course access
+        - Existing enrollments remain active
+        - Admin cannot change their own year assignment
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newYearId
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                  description: User ID (UUID) - at least one identifier required
+                email:
+                  type: string
+                  format: email
+                  description: User email address - at least one identifier required
+                username:
+                  type: string
+                  description: Username - at least one identifier required
+                newYearId:
+                  type: string
+                  format: uuid
+                  description: The ID of the new year to assign the user to
+            examples:
+              by-user-id:
+                summary: Change year by user ID
+                value:
+                  user_id: "123e4567-e89b-12d3-a456-426614174000"
+                  newYearId: "456e7890-e89b-12d3-a456-426614174001"
+              by-email:
+                summary: Change year by email
+                value:
+                  email: "student@example.com"
+                  newYearId: "456e7890-e89b-12d3-a456-426614174001"
+      responses:
+        "200":
+          description: User year changed successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            type: object
+                            properties:
+                              user_id:
+                                type: string
+                                format: uuid
+                              email:
+                                type: string
+                              username:
+                                type: string
+                              firstName:
+                                type: string
+                              lastName:
+                                type: string
+                              Year_id:
+                                type: string
+                                format: uuid
+                              gradeLevel:
+                                type: integer
+                              year:
+                                type: object
+                                properties:
+                                  year_id:
+                                    type: string
+                                    format: uuid
+                                  title:
+                                    type: string
+                                  course:
+                                    type: object
+                                    properties:
+                                      title:
+                                        type: string
+                          previousYear:
+                            type: object
+                            properties:
+                              year_id:
+                                type: string
+                                format: uuid
+                              title:
+                                type: string
+                              course:
+                                type: object
+                                properties:
+                                  title:
+                                    type: string
+                          newYear:
+                            type: object
+                            properties:
+                              year_id:
+                                type: string
+                                format: uuid
+                              title:
+                                type: string
+                              grade:
+                                type: integer
+                              course:
+                                type: object
+                                properties:
+                                  title:
+                                    type: string
+              example:
+                success: true
+                message: "User year updated successfully."
+                data:
+                  user:
+                    user_id: "123e4567-e89b-12d3-a456-426614174000"
+                    email: "student@example.com"
+                    username: "john_doe"
+                    firstName: "John"
+                    lastName: "Doe"
+                    Year_id: "456e7890-e89b-12d3-a456-426614174001"
+                    gradeLevel: 12
+                    year:
+                      year_id: "456e7890-e89b-12d3-a456-426614174001"
+                      title: "Third Secondary"
+                      course:
+                        title: "Chemistry"
+                  previousYear:
+                    year_id: "789e0123-e89b-12d3-a456-426614174002"
+                    title: "Second Secondary"
+                    course:
+                      title: "Chemistry"
+                  newYear:
+                    year_id: "456e7890-e89b-12d3-a456-426614174001"
+                    title: "Third Secondary"
+                    grade: 12
+                    course:
+                      title: "Chemistry"
+        "400":
+          description: Bad request - missing identifiers, invalid year, or user already in year
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                no-identifier:
+                  summary: No user identifier provided
+                  value:
+                    success: false
+                    error: "User identifier (user_id, email, or username) is required."
+                no-year-id:
+                  summary: New year ID not provided
+                  value:
+                    success: false
+                    error: "New year ID is required."
+                already-assigned:
+                  summary: User already in this year
+                  value:
+                    success: false
+                    error: "User is already assigned to this year."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Forbidden - trying to change own year or not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                self-change:
+                  summary: Admin trying to change own year
+                  value:
+                    success: false
+                    error: "Cannot change your own year assignment."
+                not-admin:
+                  summary: Non-admin user
+                  value:
+                    success: false
+                    error: "Access denied. Admin role required."
+        "404":
+          description: User or year not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                user-not-found:
+                  summary: Target user not found
+                  value:
+                    success: false
+                    error: "User not found."
+                year-not-found:
+                  summary: New year not found
+                  value:
+                    success: false
+                    error: "New year not found."
+
   # ===== EDUCATIONAL YEARS ENDPOINTS =====
   /api/year/create-ed-year:
     post:
@@ -1421,6 +1643,11 @@ paths:
         ### Optional Fields:
         - `description`: Detailed description of the lecture
         - `cover_photo`: An image file to be used as the lecture's cover photo
+
+        ### Auto-Enrollment for Free Lectures:
+        - **Free lectures** (priceCents = 0 or null) are automatically enrolled to ALL users upon creation
+        - This means free lectures are immediately accessible to everyone without requiring individual enrollment
+        - Paid lectures require users to go through the checkout process to gain access
 
         ### Notes:
         - Only administrators can create lectures

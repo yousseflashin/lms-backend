@@ -67,11 +67,14 @@ const adminChangePassword = async (req, res) => {
     }
 
 
+    // Hash the new password
+    const hashedPassword = await hashPassword(newPassword);
+
     // Update the user's password
     const updatedUser = await prisma.user.update({
       where: { user_id: targetUser.user_id },
       data: {
-        passwordHash: newPassword,
+        passwordHash: hashedPassword,
       },
       select: {
         user_id: true,

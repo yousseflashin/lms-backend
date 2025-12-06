@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 
-const passwordCompare = async (password1, password2) => {
-  return password1 === password2;
+const passwordCompare = async (plainPassword, hashedPassword) => {
+  return await bcrypt.compare(plainPassword, hashedPassword);
 };
 
 module.exports = passwordCompare;

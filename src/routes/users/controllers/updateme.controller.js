@@ -9,6 +9,7 @@ const logger = require("../../../configs/logger");
 const { getImageFolder } = require("../../../utils/storageCreation");
 const fs = require("fs").promises;
 const path = require("path");
+const hashPassword = require("../../../utils/hashPassword");
 
 // Helper to check non-empty values
 const isNonEmpty = (value) =>
@@ -56,8 +57,12 @@ const updateMeController = async (req, res) => {
       ...(isNonEmpty(studentPhone) && { studentPhone }),
       ...(isNonEmpty(parentPhone) && { parentPhone }),
       ...(isNonEmpty(gender) && { gender }),
-      ...(isNonEmpty(newPassword) && { passwordHash: newPassword }), // ⚠ plain text
     };
+
+    // Handle password hashing separately if provided
+    if (isNonEmpty(newPassword)) {
+      updateData.passwordHash = await hashPassword(newPassword);
+    }
 
     // If Year is being updated → also update gradeLevel
     if (isNonEmpty(Year_id)) {

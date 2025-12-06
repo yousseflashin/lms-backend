@@ -9,6 +9,7 @@ const logger = require("../../../configs/logger");
 const { getImageFolder } = require("../../../utils/storageCreation");
 const fs = require("fs").promises;
 const path = require("path");
+const hashPassword = require("../../../utils/hashPassword");
 
 const registerController = async (req, res) => {
   try {
@@ -49,7 +50,10 @@ const registerController = async (req, res) => {
       finalUsername = `${baseUsername}_${String(counter).padStart(2, "0")}`;
     }
 
-    // 3. Create user
+    // 3. Hash the password
+    const hashedPassword = await hashPassword(password);
+
+    // 4. Create user
     const user = await prisma.user.create({
       data: {
         username: finalUsername,
@@ -61,7 +65,7 @@ const registerController = async (req, res) => {
         gender,
         Year_id: yearId,          // ✅ connect to Year
         gradeLevel: year.grade,   // keep for backwards compatibility
-        passwordHash: password,   
+        passwordHash: hashedPassword,
       },
     });
 

@@ -7,6 +7,7 @@ const {
 const prisma = require("../../../configs/prismaClient");
 const generateToken = require("../../../utils/generateToken");
 const logger = require("../../../configs/logger");
+const comparePassword = require("../../../utils/comparePassword");
 
 const loginController = async (req, res) => {
   try {
@@ -43,8 +44,9 @@ const loginController = async (req, res) => {
       return ApiError(res, "User not found.", HTTP_400_BAD_REQUEST);
     }
 
-    // Compare raw passwords
-    if (password !== user.passwordHash) {
+    // Compare passwords using bcrypt
+    const isPasswordValid = await comparePassword(password, user.passwordHash);
+    if (!isPasswordValid) {
       return ApiError(res, "Invalid credentials.", HTTP_400_BAD_REQUEST);
     }
 

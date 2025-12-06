@@ -22,7 +22,7 @@ const {
 const updateSubtab = async (req, res) => {
   try {
     const { subtabId } = req.params;
-    const { text } = req.body;
+    const { text, title } = req.body; 
     const userId = req.user.user_id;
 
     // --- Fetch Subtab with nested data ---
@@ -154,11 +154,12 @@ const updateSubtab = async (req, res) => {
       where: { subtab_id: subtabId },
       data: {
         text: text ?? subtab.text,
+        title: title ?? subtab.title, 
         videoUrl,
         updatedAt: new Date(),
         ...(newAttachments.length && {
           attachments: {
-            deleteMany: {}, // replace all old with new
+            deleteMany: {}, 
             create: newAttachments,
           },
         }),

@@ -50,43 +50,6 @@ const createLecture = async (req, res) => {
       return lecture;
     });
 
-    // Auto-enroll all users if lecture is free
-    if (result.priceCents === null || result.priceCents === 0) {
-      try {
-        // Get all active users
-        const allUsers = await prisma.user.findMany({
-          where: {
-            role: {
-              in: ['STUDENT', 'MENTOR', 'ADMIN']
-            }
-          },
-          select: {
-            user_id: true
-          }
-        });
-
-        if (allUsers.length > 0) {
-          // Create enrollments for all users
-          const enrollmentsData = allUsers.map(user => ({
-            userId: user.user_id,
-            lectureId: result.lecture_id,
-            status: "ACTIVE",
-            grantedAt: new Date(),
-          }));
-
-          await prisma.enrollment.createMany({
-            data: enrollmentsData,
-            skipDuplicates: true
-          });
-
-          logger.info(`Auto-enrolled ${allUsers.length} users in free lecture ${result.lecture_id}`);
-        }
-      } catch (enrollmentError) {
-        logger.error(`Auto-enrollment failed for lecture ${result.lecture_id}: ${enrollmentError.message}`);
-        // Don't fail the lecture creation if auto-enrollment fails
-      }
-    }
-
     res.status(201).json(result);
   } catch (err) {
     logger.error(`Lecture creation failed: ${err.message}`);

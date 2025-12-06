@@ -67,6 +67,13 @@ const isEnrolled = async (req, res, next) => {
       return ApiError(res, "Forbidden: lecture does not exist", HTTP_403_FORBIDDEN);
     }
 
+    // Check if lecture is free (bypass enrollment check)
+    if (lecture.priceCents === null || lecture.priceCents === 0) {
+      req.lecture = lecture;
+      req.enrollment = null; // No enrollment needed for free lectures
+      return next();
+    }
+
     const enrollment = await prisma.enrollment.findFirst({
       where: {
         userId: req.user.user_id,

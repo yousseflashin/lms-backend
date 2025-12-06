@@ -84,6 +84,20 @@ info:
     - **Single endpoint** - removed duplicate `/api/options/create`, only `/api/options/add-option` exists
     - **Unified GET endpoint** - `/api/options` handles all retrieval scenarios
 
+    ## 🎓 Free Lecture Access
+
+    **Free lectures** (where `priceCents` is `null` or `0`) are **automatically accessible to all users**:
+    - No enrollment required for free lectures
+    - Content is accessible to all authenticated users immediately
+    - The enrollment middleware bypasses the enrollment check for free lectures
+    - New users can access free content without any enrollment process
+
+    **Paid lectures** require:
+    - Adding to cart
+    - Completing checkout process
+    - Admin approval of payment
+    - Active enrollment with valid expiration date
+
     ## 📋 Platform Features
     - Authentication & User Management
     - Course & Chapter Management  
@@ -92,6 +106,7 @@ info:
     - Payment Processing
     - Educational Year Management
     - Clean Assessment & Question Architecture
+    - Free Lecture Access (No Enrollment Required)
   contact:
     name: LMS Chemistry Support
     email: support@lms-chemistry.com

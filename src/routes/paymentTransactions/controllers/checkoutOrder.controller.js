@@ -146,7 +146,7 @@ const checkoutController = async (req, res) => {
         fullName,
         phoneNumber,
         parentPhoneNumber,
-        deliveryAddress,
+        deliveryAddress: deliveryAddress || null, // Optional field
         paymentMethod,
         paymentReceipt: paymentReceiptPath,
         usableOrderId,

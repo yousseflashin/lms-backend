@@ -9,14 +9,14 @@ const logger = require("./logger");
 const { ApiError } = require("../utils/apiResponse");
 const { HTTP_404_NOT_FOUND } = require("../utils/statusCodes");
 const prisma = require("./prismaClient");
-const { connectProducer, createTopics } = require("./kafka");  // ✅ include createTopics
+const { connectProducer, createTopics } = require("./kafka"); // ✅ include createTopics
 const { startWorker } = require("../workers/videoProcessorWorker");
 const { startConsumer } = require("../workers/videoResultConsumer"); // ✅ Add video result consumer
 const path = require("path");
 const { specs, swaggerUi } = require("./swagger");
 const isEnrolled = require("../middlewares/isEnrolled");
 const PORT = process.env.PORT || 3001;
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || "127.0.0.1";
 
 // ---- middlewares ----
 app.use((req, res, next) => {
@@ -67,7 +67,6 @@ app.use(
   })
 );
 
-
 // rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -99,15 +98,14 @@ app.listen(PORT, HOST, async () => {
     await connect_database();
 
     // ✅ Start video worker
-    startWorker().catch(err => {
+    startWorker().catch((err) => {
       logger.error("Video worker failed to start", err);
     });
 
     // ✅ Start video result consumer
-    startConsumer().catch(err => {
+    startConsumer().catch((err) => {
       logger.error("Video result consumer failed to start", err);
     });
-
   } catch (err) {
     logger.error("Startup error:", err);
     process.exit(1);
